@@ -24,12 +24,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
     && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Google Chrome (let apt resolve its dependencies).
+# Install Chromium (supports --load-extension; Google Chrome 137+ removed it).
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends wget gnupg \
-    && wget -q -O /tmp/google-chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb \
-    && apt-get install -y /tmp/google-chrome.deb \
-    && rm /tmp/google-chrome.deb \
+    && apt-get install -y --no-install-recommends chromium-browser \
     && rm -rf /var/lib/apt/lists/*
 
 # Wayland compositor (sway), VNC (wayvnc), VAAPI, fonts, utilities.
@@ -64,10 +61,7 @@ RUN getent group input >/dev/null || groupadd -r input \
     && groupadd -r prismcast \
     && useradd -r -g prismcast -G video,input -m -s /bin/bash prismcast
 
-# Ensure Widevine CDM is accessible by non-root user (needed for DRM content).
-RUN chmod -R a+rX /opt/google/chrome/WidevineCdm 2>/dev/null || true
-
-# Chrome wrapper with VAAPI flags for GPU-accelerated rendering.
+# Chromium wrapper for container use.
 COPY chrome-no-sandbox.sh /usr/local/bin/chrome-no-sandbox
 RUN chmod +x /usr/local/bin/chrome-no-sandbox
 
