@@ -76,8 +76,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     # DBus (Chrome's tabCapture API needs a session bus for media IPC)
     dbus \
     dbus-x11 \
-    # FFmpeg with VAAPI for hardware-accelerated encoding
-    ffmpeg \
     # Utilities
     procps \
     # VAAPI hardware acceleration (video decode/encode via /dev/dri)
@@ -123,7 +121,6 @@ ENV DISPLAY=:99
 ENV CHROME_BIN=/usr/local/bin/chrome-no-sandbox
 ENV PRISMCAST_CONTAINER=1
 ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
-ENV CAPTURE_MODE=ffmpeg
 
 # 5589 = PrismCast web UI / HLS / MPEG-TS
 # 5900 = VNC
