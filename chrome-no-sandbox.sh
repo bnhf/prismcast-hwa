@@ -14,9 +14,6 @@ ENABLE_FEATURES="VaapiVideoDecoder"
 ENABLE_FEATURES="${ENABLE_FEATURES},VaapiVideoEncoder"
 ENABLE_FEATURES="${ENABLE_FEATURES},VaapiVideoDecodeLinuxGL"
 ENABLE_FEATURES="${ENABLE_FEATURES},VaapiIgnoreDriverChecks"
-ENABLE_FEATURES="${ENABLE_FEATURES},Vulkan"
-ENABLE_FEATURES="${ENABLE_FEATURES},DefaultANGLEVulkan"
-ENABLE_FEATURES="${ENABLE_FEATURES},VulkanFromANGLE"
 ENABLE_FEATURES="${ENABLE_FEATURES},CanvasOopRasterization"
 ENABLE_FEATURES="${ENABLE_FEATURES},UseSkiaRenderer"
 
@@ -33,12 +30,11 @@ exec ${BIN} \
   --ignore-gpu-blocklist \
   --enable-gpu-rasterization \
   --enable-zero-copy \
-  --use-gl=angle \
-  --use-angle=vulkan \
+  --use-gl=egl \
+  --in-process-gpu \
   --enable-accelerated-video-decode \
   --disable-gpu-vsync \
   --disable-frame-rate-limit \
-  --disable-gpu-process-crash-limit \
   --enable-features="${ENABLE_FEATURES}" \
   --disable-features="${DISABLE_FEATURES}" \
   "$@"
