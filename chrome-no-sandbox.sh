@@ -4,6 +4,25 @@
 
 BIN=/usr/bin/google-chrome-stable
 
+# Force VAAPI driver if not already set. Auto-detection fails in containers.
+if [ -z "${LIBVA_DRIVER_NAME}" ] && [ -e /dev/dri/renderD128 ]; then
+  DRINODE="${DRINODE:-/dev/dri/renderD128}"
+  for _drv in iHD radeonsi i965 r600 nouveau virtio_gpu; do
+    if find /usr/lib -name "${_drv}_drv_video.so" 2>/dev/null | grep -q .; then
+      if command -v vainfo &>/dev/null; then
+        if LIBVA_DRIVER_NAME=${_drv} vainfo --display drm --device "${DRINODE}" &>/dev/null 2>&1; then
+          export LIBVA_DRIVER_NAME=${_drv}
+          break
+        fi
+      else
+        export LIBVA_DRIVER_NAME=${_drv}
+        break
+      fi
+    fi
+  done
+  unset _drv
+fi
+
 # Clean up stale singleton locks from previous runs.
 if pgrep chrome > /dev/null; then
   rm -f "$HOME/.config/google-chrome/Singleton"*
