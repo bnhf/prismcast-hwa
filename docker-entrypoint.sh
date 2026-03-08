@@ -154,18 +154,23 @@ echo "  Wayland display: ${WAYLAND_DISPLAY}"
 
 # swaymsg needs SWAYSOCK (sway sets it for children but not the parent shell).
 SWAYSOCK=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -name "sway-ipc.*.sock" 2>/dev/null | head -1)
-if [ -n "$SWAYSOCK" ]; then
-  export SWAYSOCK
-  echo "  Setting resolution to ${SCREEN_WIDTH}x${SCREEN_HEIGHT} via swaymsg..."
-  swaymsg output HEADLESS-1 resolution "${SCREEN_WIDTH}x${SCREEN_HEIGHT}" 2>&1 || {
-    echo "  swaymsg resolution failed, trying mode..."
-    swaymsg output HEADLESS-1 mode "${SCREEN_WIDTH}x${SCREEN_HEIGHT}" 2>&1 || true
-  }
-else
-  echo "  No sway IPC socket found, trying wlr-randr..."
-  wlr-randr --output HEADLESS-1 --custom-mode "${SCREEN_WIDTH}x${SCREEN_HEIGHT}" 2>&1 || true
-fi
-echo "  Resolution: $(wlr-randr 2>/dev/null | grep -oP '\d+x\d+ px' | head -1)"
+export SWAYSOCK
+echo "  SWAYSOCK: ${SWAYSOCK:-not found}"
+
+# Set headless output resolution. Try multiple methods — headless outputs
+# don't have predefined modes so we need to create one.
+echo "  Setting resolution to ${SCREEN_WIDTH}x${SCREEN_HEIGHT}..."
+# Method 1: wlr-randr --custom-mode (creates a new mode for headless outputs)
+wlr-randr --output HEADLESS-1 --custom-mode "${SCREEN_WIDTH}x${SCREEN_HEIGHT}" 2>&1 && echo "  wlr-randr --custom-mode: ok" || {
+  echo "  wlr-randr --custom-mode failed"
+  # Method 2: swaymsg output command
+  if [ -n "$SWAYSOCK" ]; then
+    swaymsg -- output HEADLESS-1 mode --custom "${SCREEN_WIDTH}x${SCREEN_HEIGHT}@60Hz" 2>&1 || true
+  fi
+}
+# Show full wlr-randr output for diagnostics.
+echo "  wlr-randr output:"
+wlr-randr 2>&1 | sed 's/^/    /'
 
 # ---------------------------------------------------------------------------
 # Start wayvnc + noVNC
