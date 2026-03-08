@@ -32,9 +32,10 @@ RUN apt-get update \
     && rm /tmp/google-chrome.deb \
     && rm -rf /var/lib/apt/lists/*
 
-# Wayland compositor, VNC, VAAPI, fonts, utilities.
+# Wayland compositor (sway), VNC (wayvnc), VAAPI, fonts, utilities.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    weston \
+    sway \
+    wayvnc \
     novnc \
     fonts-liberation \
     fonts-ipafont-gothic \
@@ -58,8 +59,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Install PrismCast.
 RUN npm i -g npm && npm i -g prismcast
 
-
-# Non-root user — weston refuses to run as root.
+# Non-root user.
 RUN getent group input >/dev/null || groupadd -r input \
     && groupadd -r prismcast \
     && useradd -r -g prismcast -G video,input -m -s /bin/bash prismcast
@@ -71,14 +71,7 @@ RUN chmod -R a+rX /opt/google/chrome/WidevineCdm 2>/dev/null || true
 COPY chrome-no-sandbox.sh /usr/local/bin/chrome-no-sandbox
 RUN chmod +x /usr/local/bin/chrome-no-sandbox
 
-# Custom noVNC page that auto-connects with credentials (bypasses password dialog).
-COPY vnc.html /usr/share/novnc/vnc.html
-
-# Headless VNC client to keep weston display active.
-COPY vnc-keepalive.py /usr/local/bin/vnc-keepalive
-RUN chmod +x /usr/local/bin/vnc-keepalive
-
-# Entrypoint: starts weston (Wayland + VNC), noVNC, then PrismCast.
+# Entrypoint: starts sway, wayvnc, noVNC, then PrismCast.
 COPY docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
@@ -86,12 +79,8 @@ RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 RUN dbus-uuidgen > /etc/machine-id 2>/dev/null || true \
     && mkdir -p /run/dbus
 
-# Permissive PAM config so weston VNC allows passwordless connections.
-RUN printf 'auth    sufficient   pam_permit.so\naccount sufficient   pam_permit.so\n' \
-    > /etc/pam.d/weston-remote-access
-
 # Data directories owned by prismcast user.
-RUN mkdir -p /home/prismcast/.prismcast /home/prismcast/.vnc \
+RUN mkdir -p /home/prismcast/.prismcast \
     && chown -R prismcast:prismcast /home/prismcast
 
 ENV CHROME_BIN=/usr/local/bin/chrome-no-sandbox
@@ -99,6 +88,8 @@ ENV PRISMCAST_CONTAINER=1
 ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
 ENV XDG_RUNTIME_DIR=/tmp/runtime-prismcast
 ENV HOME=/home/prismcast
+ENV WLR_BACKENDS=headless
+ENV WLR_LIBINPUT_NO_DEVICES=1
 
 USER prismcast
 

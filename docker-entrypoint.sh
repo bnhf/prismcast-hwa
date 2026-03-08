@@ -1,6 +1,6 @@
 #!/bin/bash
 # docker-entrypoint.sh — PrismCast HWA container.
-# Starts weston (Wayland compositor with VNC), noVNC, then PrismCast.
+# Starts sway (Wayland compositor), wayvnc (passwordless VNC), noVNC, then PrismCast.
 
 set -e
 
@@ -53,7 +53,7 @@ fi
 DATA_DIR="${PRISMCAST_DATA_DIR:-${HOME}/.prismcast}"
 LOGFILE="${PRISMCAST_LOG_FILE:-${DATA_DIR}/prismcast.log}"
 
-echo "Starting PrismCast HWA (Wayland)..."
+echo "Starting PrismCast HWA (sway + wayvnc)..."
 echo "  Node: $(node --version)"
 echo "  Screen: ${SCREEN_WIDTH}x${SCREEN_HEIGHT}"
 echo "  PrismCast Port: ${PORT:-5589}"
@@ -105,42 +105,38 @@ rm -rf "${CHROME_DATA}/GPUCache" "${CHROME_DATA}/ShaderCache" \
        "${CHROME_DATA}/GrShaderCache" "${CHROME_DATA}/Default/GPUCache" 2>/dev/null || true
 
 # ---------------------------------------------------------------------------
-# Start weston (Wayland compositor with built-in VNC)
+# Start sway (Wayland compositor, headless)
 # ---------------------------------------------------------------------------
-WESTON_CONFIG="${HOME}/.config/weston.ini"
-mkdir -p "$(dirname "$WESTON_CONFIG")"
-cat > "$WESTON_CONFIG" << WESTONCFG
-[core]
-backend=vnc
-xwayland=false
+SWAY_CONFIG="${HOME}/.config/sway/config"
+mkdir -p "$(dirname "$SWAY_CONFIG")"
+cat > "$SWAY_CONFIG" << SWAYCFG
+# Headless output at configured resolution.
+output HEADLESS-1 resolution ${SCREEN_WIDTH}x${SCREEN_HEIGHT}@${REFRESH_RATE}Hz
 
-[vnc]
-port=${VNC_PORT}
-refresh-rate=${REFRESH_RATE}
+# No title bars, no borders.
+default_border none
+default_floating_border none
+titlebar_border_thickness 0
+titlebar_padding 0
 
-[output]
-name=vnc
-mode=${SCREEN_WIDTH}x${SCREEN_HEIGHT}
+# No idle/lock.
+exec swayidle -w
+SWAYCFG
 
-[shell]
-panel-position=none
-locking=false
+export WLR_BACKENDS=headless
+export WLR_LIBINPUT_NO_DEVICES=1
 
-[keyboard]
-numlock-on=true
-WESTONCFG
-
-echo "Starting weston compositor (${SCREEN_WIDTH}x${SCREEN_HEIGHT}@${REFRESH_RATE}Hz, VNC on port ${VNC_PORT})..."
-weston --config="$WESTON_CONFIG" --disable-transport-layer-security &
-WESTON_PID=$!
+echo "Starting sway compositor (${SCREEN_WIDTH}x${SCREEN_HEIGHT}@${REFRESH_RATE}Hz)..."
+sway &
+SWAY_PID=$!
 sleep 2
 
-if ! kill -0 $WESTON_PID 2>/dev/null; then
-  echo "ERROR: weston compositor failed to start."
+if ! kill -0 $SWAY_PID 2>/dev/null; then
+  echo "ERROR: sway compositor failed to start."
   exit 1
 fi
 
-# Find the Wayland socket that weston created.
+# Find the Wayland socket that sway created.
 WAYLAND_SOCKET=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -name "wayland-*" ! -name "*.lock" -printf '%f\n' 2>/dev/null | head -1)
 if [ -z "$WAYLAND_SOCKET" ]; then
   echo "ERROR: No Wayland socket found in $XDG_RUNTIME_DIR"
@@ -149,12 +145,17 @@ if [ -z "$WAYLAND_SOCKET" ]; then
 fi
 export WAYLAND_DISPLAY="$WAYLAND_SOCKET"
 echo "  Wayland display: ${WAYLAND_DISPLAY}"
-echo "  Resolution: ${SCREEN_WIDTH}x${SCREEN_HEIGHT}@${REFRESH_RATE}Hz"
 
-# Headless VNC client — activates weston display so Chrome extensions work.
-python3 /usr/local/bin/vnc-keepalive localhost ${VNC_PORT} prismcast prismcast &
+# ---------------------------------------------------------------------------
+# Start wayvnc (passwordless VNC server for sway)
+# ---------------------------------------------------------------------------
+echo "Starting wayvnc on port ${VNC_PORT} (no auth)..."
+wayvnc --output=HEADLESS-1 --render-cursor 0.0.0.0 ${VNC_PORT} &
 sleep 1
 
+# ---------------------------------------------------------------------------
+# Start noVNC (WebSocket proxy → wayvnc)
+# ---------------------------------------------------------------------------
 /usr/share/novnc/utils/novnc_proxy --vnc localhost:${VNC_PORT} --listen ${NOVNC_PORT} &
 sleep 1
 
