@@ -4,9 +4,8 @@ FROM ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
 
 # Enable universe repository (needed for weston, novnc, mesa-va-drivers, etc.).
-RUN apt-get update && apt-get install -y --no-install-recommends software-properties-common \
-    && add-apt-repository -y universe \
-    && rm -rf /var/lib/apt/lists/*
+# Ubuntu 24.04 Docker image uses DEB822 format; append universe to Components.
+RUN sed -i 's/^Components: main restricted/Components: main restricted universe/' /etc/apt/sources.list.d/ubuntu.sources
 
 # Install Node.js 22.
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
@@ -24,30 +23,23 @@ RUN apt-get update \
 
 # Wayland compositor, VNC, VAAPI, fonts, utilities.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    # Wayland compositor (weston 13 has built-in VNC backend)
     weston \
-    # noVNC (web-based VNC client for provider authentication)
     novnc \
-    # Fonts
     fonts-liberation \
     fonts-ipafont-gothic \
     fonts-wqy-zenhei \
     fonts-thai-tlwg \
     fonts-kacst \
     fonts-freefont-ttf \
-    # DBus
     dbus \
     dbus-x11 \
-    # Utilities
     procps \
     xdg-utils \
-    # VAAPI hardware acceleration
     vainfo \
     libva2 \
     libva-drm2 \
     intel-media-va-driver \
     mesa-va-drivers \
-    # EGL / OpenGL
     libegl1-mesa \
     libgl1-mesa-dri \
     && rm -rf /var/lib/apt/lists/*
