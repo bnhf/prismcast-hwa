@@ -9,11 +9,11 @@
 <Privileged>false</Privileged>
 <Support>https://github.com/mackid1993/prismcast-hwa/issues</Support>
 <Project>https://github.com/mackid1993/prismcast-hwa</Project>
-<Overview>PrismCast HWA is a hardware-accelerated variant of PrismCast. It runs Google Chrome with full VAAPI GPU encoding and decoding inside a remote desktop environment, streaming via WebRTC. Requires /dev/dri passthrough for GPU acceleration.&#xD;&#xD;Web UI: http://[IP]:5589&#xD;Selkies Remote Desktop: http://[IP]:3000&#xD;&#xD;On startup the container logs detected VA-API profiles so you can verify hardware acceleration is working. Run "docker exec prismcast-hwa vainfo" to check GPU support.</Overview>
+<Overview>PrismCast HWA is a hardware-accelerated fork of PrismCast. It captures live video from web-based TV streaming sites and delivers it as HLS streams for Channels DVR and as MPEG-TS streams for Plex via built-in HDHomeRun emulation. This variant adds VAAPI GPU-accelerated encoding and decoding. Requires /dev/dri passthrough.&#xD;&#xD;Web UI: http://[IP]:5589&#xD;noVNC: http://[IP]:6080/vnc.html&#xD;VNC: [IP]:5900&#xD;HDHomeRun: [IP]:5004&#xD;&#xD;On startup the container logs detected VA-API profiles. Run "docker exec prismcast-hwa vainfo" to verify GPU support.</Overview>
 <Category>MediaServer:Video</Category>
 <WebUI>http://[IP]:[PORT:5589]</WebUI>
 <TemplateURL/>
-<Icon>https://raw.githubusercontent.com/linuxserver/docker-templates/master/linuxserver.io/img/chrome-logo.png</Icon>
+<Icon>https://raw.githubusercontent.com/hjdhjd/prismcast/main/prismcast.png</Icon>
 <ExtraParams>--shm-size=2g</ExtraParams>
 <PostArgs/>
 <CPUset/>
@@ -21,27 +21,22 @@
 <DonateText/>
 <DonateLink/>
 <Requires/>
-<Config Name="Web UI Port" Target="5589" Default="5589" Mode="tcp" Description="PrismCast web interface and streaming port." Type="Port" Display="always" Required="true" Mask="false">5589</Config>
-<Config Name="Selkies Port" Target="3000" Default="3000" Mode="tcp" Description="Selkies remote desktop web interface." Type="Port" Display="always" Required="true" Mask="false">3000</Config>
-<Config Name="Selkies Metrics Port" Target="3001" Default="3001" Mode="tcp" Description="Selkies metrics and signaling port." Type="Port" Display="always" Required="false" Mask="false">3001</Config>
+<Config Name="Web UI Port" Target="5589" Default="5589" Mode="tcp" Description="PrismCast web interface and HLS/MPEG-TS streaming port." Type="Port" Display="always" Required="true" Mask="false">5589</Config>
+<Config Name="VNC Port" Target="5900" Default="5900" Mode="tcp" Description="Direct VNC access to the Chrome browser." Type="Port" Display="always" Required="false" Mask="false">5900</Config>
+<Config Name="noVNC Port" Target="6080" Default="6080" Mode="tcp" Description="Browser-based VNC access for TV provider authentication. Open http://[IP]:6080/vnc.html in your browser." Type="Port" Display="always" Required="false" Mask="false">6080</Config>
 <Config Name="HDHomeRun Port" Target="5004" Default="5004" Mode="tcp" Description="HDHomeRun emulation port for Plex integration." Type="Port" Display="always" Required="false" Mask="false">5004</Config>
-<Config Name="AppData" Target="/config" Default="/mnt/user/appdata/prismcast-hwa" Mode="rw" Description="Persistent storage for config, Chrome profile, and logs." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/prismcast-hwa</Config>
-<Config Name="PUID" Target="PUID" Default="99" Mode="" Description="User ID for file permissions." Type="Variable" Display="always" Required="false" Mask="false">99</Config>
-<Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Group ID for file permissions." Type="Variable" Display="always" Required="false" Mask="false">100</Config>
-<Config Name="Timezone" Target="TZ" Default="America/New_York" Mode="" Description="Container timezone." Type="Variable" Display="always" Required="false" Mask="false">America/New_York</Config>
+<Config Name="AppData" Target="/root/.prismcast" Default="/mnt/user/appdata/prismcast-hwa" Mode="rw" Description="Persistent storage for config, channels, Chrome profile, and logs." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/prismcast-hwa</Config>
 <Config Name="GPU Render Node" Target="DRINODE" Default="/dev/dri/renderD128" Mode="" Description="DRI render node for VAAPI hardware acceleration. Use /dev/dri/renderD128 for the primary GPU or /dev/dri/renderD129 for a second GPU." Type="Variable" Display="always" Required="true" Mask="false">/dev/dri/renderD128</Config>
-<Config Name="GPU Render Node (Alt)" Target="DRI_NODE" Default="/dev/dri/renderD128" Mode="" Description="Alternative render node variable. Should match DRINODE." Type="Variable" Display="always" Required="true" Mask="false">/dev/dri/renderD128</Config>
 <Config Name="VA-API Driver" Target="LIBVA_DRIVER_NAME" Default="" Mode="" Description="Force a specific VA-API driver. Leave blank for auto-detect. Options: iHD (Intel Broadwell+), i965 (older Intel), radeonsi (AMD)." Type="Variable" Display="always" Required="false" Mask="false"></Config>
-<Config Name="Screen Width" Target="SELKIES_MANUAL_WIDTH" Default="1920" Mode="" Description="Virtual display width in pixels." Type="Variable" Display="always" Required="false" Mask="false">1920</Config>
-<Config Name="Screen Height" Target="SELKIES_MANUAL_HEIGHT" Default="1080" Mode="" Description="Virtual display height in pixels." Type="Variable" Display="always" Required="false" Mask="false">1080</Config>
-<Config Name="Max Resolution" Target="MAX_RESOLUTION" Default="1920x1080" Mode="" Description="Maximum streaming resolution (WxH)." Type="Variable" Display="always" Required="false" Mask="false">1920x1080</Config>
-<Config Name="Window Title" Target="TITLE" Default="PrismCast" Mode="" Description="Browser window title." Type="Variable" Display="advanced" Required="false" Mask="false">PrismCast</Config>
-<Config Name="Disable IPv6" Target="DISABLE_IPV6" Default="true" Mode="" Description="Disable IPv6 networking." Type="Variable" Display="advanced" Required="false" Mask="false">true</Config>
-<Config Name="Quality Preset" Target="QUALITY_PRESET" Default="1080p-high" Mode="" Description="Video quality preset. Options: 480p, 720p, 720p-high, 1080p, 1080p-high, 4k. Must match or be lower than screen resolution." Type="Variable" Display="always" Required="false" Mask="false">1080p-high</Config>
+<Config Name="Quality Preset" Target="QUALITY_PRESET" Default="720p-high" Mode="" Description="Video quality preset. Options: 480p, 720p, 720p-high, 1080p, 1080p-high, 4k. Must match or be lower than screen resolution." Type="Variable" Display="always" Required="false" Mask="false">1080p-high</Config>
+<Config Name="Screen Width" Target="SCREEN_WIDTH" Default="1920" Mode="" Description="Virtual display width in pixels. Must match or exceed quality preset requirements." Type="Variable" Display="always" Required="false" Mask="false">1920</Config>
+<Config Name="Screen Height" Target="SCREEN_HEIGHT" Default="1080" Mode="" Description="Virtual display height in pixels. Must match or exceed quality preset requirements." Type="Variable" Display="always" Required="false" Mask="false">1080</Config>
+<Config Name="Screen Depth" Target="SCREEN_DEPTH" Default="24" Mode="" Description="Virtual display color depth." Type="Variable" Display="advanced" Required="false" Mask="false">24</Config>
+<Config Name="Display Number" Target="DISPLAY_NUM" Default="99" Mode="" Description="X11 display number for the virtual display." Type="Variable" Display="advanced" Required="false" Mask="false">99</Config>
+<Config Name="Capture Mode" Target="CAPTURE_MODE" Default="ffmpeg" Mode="" Description="Capture mode: ffmpeg (more stable, required for HDHomeRun/Plex) or native (no dependencies)." Type="Variable" Display="advanced" Required="false" Mask="false">ffmpeg</Config>
 <Config Name="Frame Rate" Target="FRAME_RATE" Default="60" Mode="" Description="Target frame rate. Use 30 if source content is 30fps." Type="Variable" Display="advanced" Required="false" Mask="false">60</Config>
 <Config Name="Video Bitrate" Target="VIDEO_BITRATE" Default="12000000" Mode="" Description="Video bitrate in bits per second." Type="Variable" Display="advanced" Required="false" Mask="false">12000000</Config>
 <Config Name="Audio Bitrate" Target="AUDIO_BITRATE" Default="256000" Mode="" Description="Audio bitrate in bits per second." Type="Variable" Display="advanced" Required="false" Mask="false">256000</Config>
-<Config Name="Capture Mode" Target="CAPTURE_MODE" Default="ffmpeg" Mode="" Description="Capture mode: ffmpeg (more stable, required for HDHomeRun/Plex) or native (no dependencies)." Type="Variable" Display="advanced" Required="false" Mask="false">ffmpeg</Config>
 <Config Name="HLS Segment Duration" Target="HLS_SEGMENT_DURATION" Default="2" Mode="" Description="HLS segment duration in seconds." Type="Variable" Display="advanced" Required="false" Mask="false">2</Config>
 <Config Name="HLS Max Segments" Target="HLS_MAX_SEGMENTS" Default="10" Mode="" Description="Maximum segments kept in memory per stream." Type="Variable" Display="advanced" Required="false" Mask="false">10</Config>
 <Config Name="HLS Idle Timeout" Target="HLS_IDLE_TIMEOUT" Default="30000" Mode="" Description="Idle stream timeout in milliseconds." Type="Variable" Display="advanced" Required="false" Mask="false">30000</Config>
@@ -49,12 +44,5 @@
 <Config Name="HDHomeRun Enabled" Target="HDHR_ENABLED" Default="true" Mode="" Description="Enable HDHomeRun emulation for Plex. Requires ffmpeg capture mode." Type="Variable" Display="advanced" Required="false" Mask="false">true</Config>
 <Config Name="HDHomeRun Port Config" Target="HDHR_PORT" Default="5004" Mode="" Description="HDHomeRun emulation server port." Type="Variable" Display="advanced" Required="false" Mask="false">5004</Config>
 <Config Name="HDHomeRun Device Name" Target="HDHR_FRIENDLY_NAME" Default="PrismCast" Mode="" Description="Device name shown in Plex." Type="Variable" Display="advanced" Required="false" Mask="false">PrismCast</Config>
-<Config Name="No Gamepad" Target="NO_GAMEPAD" Default="true" Mode="" Description="Disable gamepad support." Type="Variable" Display="advanced" Required="false" Mask="false">true</Config>
-<Config Name="Show Clipboard Sidebar" Target="SELKIES_UI_SIDEBAR_SHOW_CLIPBOARD" Default="false" Mode="" Description="Show clipboard in Selkies sidebar." Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
-<Config Name="Show Gamepads Sidebar" Target="SELKIES_UI_SIDEBAR_SHOW_GAMEPADS" Default="false" Mode="" Description="Show gamepads in Selkies sidebar." Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
-<Config Name="Show Gaming Mode" Target="SELKIES_UI_SIDEBAR_SHOW_GAMING_MODE" Default="false" Mode="" Description="Show gaming mode in Selkies sidebar." Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
-<Config Name="Enable Microphone" Target="SELKIES_MICROPHONE_ENABLED" Default="false" Mode="" Description="Enable microphone input." Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
-<Config Name="Enable Clipboard" Target="SELKIES_CLIPBOARD_ENABLED" Default="false" Mode="" Description="Enable clipboard sharing." Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
-<Config Name="Second Screen" Target="SELKIES_SECOND_SCREEN" Default="false" Mode="" Description="Enable second screen support." Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
-<Config Name="Binary Clipboard" Target="SELKIES_ENABLE_BINARY_CLIPBOARD" Default="false" Mode="" Description="Enable binary clipboard support." Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
+<Config Name="noVNC Password" Target="NOVNC_PASSWORD" Default="" Mode="" Description="Optional password for VNC/noVNC access. Leave blank for no authentication." Type="Variable" Display="advanced" Required="false" Mask="true"/>
 </Container>

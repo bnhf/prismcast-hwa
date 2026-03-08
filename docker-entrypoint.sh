@@ -1,0 +1,163 @@
+#!/bin/bash
+# docker-entrypoint.sh — PrismCast HWA with noVNC and VAAPI hardware acceleration.
+
+set -e
+
+# ---------------------------------------------------------------------------
+# Display / VNC / noVNC defaults
+# ---------------------------------------------------------------------------
+DISPLAY_NUM=${DISPLAY_NUM:-99}
+SCREEN_WIDTH=${SCREEN_WIDTH:-1920}
+SCREEN_HEIGHT=${SCREEN_HEIGHT:-1080}
+SCREEN_DEPTH=${SCREEN_DEPTH:-24}
+VNC_PORT=${VNC_PORT:-5900}
+NOVNC_PORT=${NOVNC_PORT:-6080}
+
+export DISPLAY=:${DISPLAY_NUM}
+
+# ---------------------------------------------------------------------------
+# VAAPI / GPU environment
+# ---------------------------------------------------------------------------
+export DRINODE="${DRINODE:-${DRI_NODE:-/dev/dri/renderD128}}"
+export DRI_NODE="${DRINODE}"
+
+# Let libva auto-detect the correct driver unless explicitly overridden.
+if [ -n "${LIBVA_DRIVER_NAME}" ]; then
+  export LIBVA_DRIVER_NAME
+fi
+
+# ---------------------------------------------------------------------------
+# PrismCast directories
+# ---------------------------------------------------------------------------
+DATA_DIR="${PRISMCAST_DATA_DIR:-/root/.prismcast}"
+LOGFILE="${PRISMCAST_LOG_FILE:-${DATA_DIR}/prismcast.log}"
+
+echo "Starting PrismCast HWA with noVNC support..."
+echo "  Display: ${DISPLAY}"
+echo "  Screen: ${SCREEN_WIDTH}x${SCREEN_HEIGHT}x${SCREEN_DEPTH}"
+echo "  VNC Port: ${VNC_PORT}"
+echo "  noVNC Port: ${NOVNC_PORT}"
+echo "  PrismCast Port: ${PORT:-5589}"
+echo "  Data Directory: ${DATA_DIR}"
+
+# ---------------------------------------------------------------------------
+# GPU diagnostics
+# ---------------------------------------------------------------------------
+echo ""
+echo "  GPU render node: ${DRINODE}"
+if command -v vainfo &>/dev/null; then
+  echo "  VA-API support:"
+  vainfo --display drm --device "${DRINODE}" 2>&1 | grep -E '(vainfo|Driver|Profile)' | sed 's/^/    /' || echo "    (vainfo query failed — check /dev/dri permissions)"
+else
+  echo "  vainfo not found — install vainfo package for GPU diagnostics"
+fi
+echo ""
+
+# ---------------------------------------------------------------------------
+# Graceful shutdown
+# ---------------------------------------------------------------------------
+cleanup() {
+  echo "Shutting down..."
+  if [ -n "$PRISMCAST_PID" ]; then
+    kill -TERM $PRISMCAST_PID 2>/dev/null || true
+    wait $PRISMCAST_PID 2>/dev/null || true
+  fi
+  kill $(jobs -p) 2>/dev/null || true
+  exit 0
+}
+trap cleanup SIGTERM SIGINT
+
+# ---------------------------------------------------------------------------
+# Start Xvfb (virtual framebuffer)
+# ---------------------------------------------------------------------------
+rm -f /tmp/.X${DISPLAY_NUM}-lock /tmp/.X11-unix/X${DISPLAY_NUM}
+
+echo "Starting Xvfb..."
+Xvfb ${DISPLAY} -screen 0 ${SCREEN_WIDTH}x${SCREEN_HEIGHT}x${SCREEN_DEPTH} &
+XVFB_PID=$!
+sleep 2
+
+if ! kill -0 $XVFB_PID 2>/dev/null; then
+  echo "ERROR: Xvfb failed to start."
+  exit 1
+fi
+echo "Xvfb started successfully."
+
+# ---------------------------------------------------------------------------
+# Start x11vnc
+# ---------------------------------------------------------------------------
+echo "Starting x11vnc..."
+if [ -f /root/.vnc/passwd ]; then
+  x11vnc -display ${DISPLAY} -forever -shared -rfbauth /root/.vnc/passwd -rfbport ${VNC_PORT} -quiet &
+else
+  if [ -n "$NOVNC_PASSWORD" ]; then
+    x11vnc -storepasswd "$NOVNC_PASSWORD" /root/.vnc/passwd
+    x11vnc -display ${DISPLAY} -forever -shared -rfbauth /root/.vnc/passwd -rfbport ${VNC_PORT} -quiet &
+  else
+    x11vnc -display ${DISPLAY} -forever -shared -nopw -rfbport ${VNC_PORT} -quiet &
+  fi
+fi
+X11VNC_PID=$!
+sleep 1
+
+if ! kill -0 $X11VNC_PID 2>/dev/null; then
+  echo "ERROR: x11vnc failed to start."
+  exit 1
+fi
+echo "x11vnc started successfully."
+
+# ---------------------------------------------------------------------------
+# Start noVNC
+# ---------------------------------------------------------------------------
+echo "Starting noVNC..."
+/usr/share/novnc/utils/novnc_proxy --vnc localhost:${VNC_PORT} --listen ${NOVNC_PORT} &
+NOVNC_PID=$!
+sleep 1
+
+if ! kill -0 $NOVNC_PID 2>/dev/null; then
+  echo "ERROR: noVNC failed to start."
+  exit 1
+fi
+echo "noVNC started successfully."
+
+echo ""
+echo "=============================================="
+echo "  noVNC available at: http://localhost:${NOVNC_PORT}/vnc.html"
+echo "  PrismCast UI at:    http://localhost:${PORT:-5589}"
+echo "=============================================="
+echo ""
+
+# ---------------------------------------------------------------------------
+# Start PrismCast
+# ---------------------------------------------------------------------------
+echo "Starting PrismCast..."
+mkdir -p "$DATA_DIR"
+
+if [ -n "$PRISMCAST_CHROME_DATA_DIR" ]; then
+  mkdir -p "$PRISMCAST_CHROME_DATA_DIR"
+fi
+
+prismcast "$@" &
+PRISMCAST_PID=$!
+
+# Wait for PrismCast to create its log file (up to 10 seconds).
+for i in {1..20}; do
+  if [ -f "$LOGFILE" ]; then
+    break
+  fi
+  sleep 0.5
+done
+
+if [ -f "$LOGFILE" ]; then
+  tail -n 0 -f "$LOGFILE" &
+  TAIL_PID=$!
+fi
+
+wait $PRISMCAST_PID
+EXIT_CODE=$?
+
+if [ -n "$TAIL_PID" ]; then
+  kill $TAIL_PID 2>/dev/null || true
+fi
+
+exit $EXIT_CODE

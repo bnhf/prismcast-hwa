@@ -1,18 +1,19 @@
 #!/bin/bash
+# Chrome wrapper with VAAPI hardware acceleration flags.
+# Runs without sandbox for rootless container operation.
 
-BIN=/usr/bin/google-chrome
+BIN=/usr/bin/google-chrome-stable
 
-# Cleanup
-if pgrep chrome > /dev/null;then
-  rm -f $HOME/.config/google-chrome/Singleton*
+# Clean up stale singleton locks from previous runs.
+if pgrep chrome > /dev/null; then
+  rm -f "$HOME/.config/google-chrome/Singleton"*
 fi
 
-# Determine the DRI render node for VAAPI
+# DRI render node for VAAPI.
 DRI_RENDER_NODE="${DRINODE:-${DRI_NODE:-/dev/dri/renderD128}}"
 
-# Build list of Chrome feature flags (Wayland requires UseOzonePlatform)
-ENABLE_FEATURES="UseOzonePlatform"
-ENABLE_FEATURES="${ENABLE_FEATURES},VaapiVideoDecoder"
+# Chrome feature flags for hardware-accelerated video.
+ENABLE_FEATURES="VaapiVideoDecoder"
 ENABLE_FEATURES="${ENABLE_FEATURES},VaapiVideoEncoder"
 ENABLE_FEATURES="${ENABLE_FEATURES},VaapiVideoDecodeLinuxGL"
 ENABLE_FEATURES="${ENABLE_FEATURES},VaapiIgnoreDriverChecks"
@@ -24,13 +25,13 @@ ENABLE_FEATURES="${ENABLE_FEATURES},UseSkiaRenderer"
 
 DISABLE_FEATURES="UseChromeOSDirectVideoDecoder"
 
-${BIN} \
+exec ${BIN} \
   --no-first-run \
   --no-sandbox \
+  --disable-setuid-sandbox \
   --password-store=basic \
   --simulate-outdated-no-au='Tue, 31 Dec 2099 23:59:59 GMT' \
   --start-maximized \
-  --ozone-platform=wayland \
   --test-type \
   --user-data-dir \
   --ignore-gpu-blocklist \
@@ -42,4 +43,4 @@ ${BIN} \
   --disable-frame-rate-limit \
   --enable-features="${ENABLE_FEATURES}" \
   --disable-features="${DISABLE_FEATURES}" \
-   "$@" > /dev/null 2>&1
+  "$@"

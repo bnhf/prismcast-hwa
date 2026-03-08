@@ -1,61 +1,117 @@
 # syntax=docker/dockerfile:1
-FROM ghcr.io/linuxserver/baseimage-selkies:debiantrixie
+FROM node:22-slim
 
-# set version label
-LABEL maintainer="ajvolin"
+ENV DEBIAN_FRONTEND=noninteractive
 
-# title
-ENV TITLE="PrismCast"
-
-RUN \
-  echo "**** add icon ****" && \
-  curl -o \
-    /usr/share/selkies/www/icon.png \
-    https://raw.githubusercontent.com/linuxserver/docker-templates/master/linuxserver.io/img/chrome-logo.png && \
-  echo "**** setup repo ****" && \
-  curl -fsSL \
-    https://dl.google.com/linux/linux_signing_key.pub \
-    | gpg --dearmor | tee /usr/share/keyrings/google-chrome.gpg >/dev/null && \
-  echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] http://dl.google.com/linux/chrome/deb/ stable main" >> \
-    /etc/apt/sources.list.d/google-chrome.list && \
-  echo "**** install packages ****" && \
-  if [ -z "${CHROME_VERSION+x}" ]; then \
-    CHROME_VERSION=$(curl -sX GET http://dl.google.com/linux/chrome/deb/dists/stable/main/binary-amd64/Packages | grep -A 7 -m 1 'Package: google-chrome-stable' | awk -F ': ' '/Version/{print $2;exit}'); \
-  fi && \
-  apt-get update && \
-  apt-get install -y --no-install-recommends \
-    google-chrome-stable=${CHROME_VERSION} \
+# Install system dependencies: X11, VNC, noVNC, Chrome prereqs, VAAPI, ffmpeg.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    wget \
+    gnupg \
+    ca-certificates \
+    # X11 / virtual display
+    xvfb \
+    x11vnc \
+    x11-xkb-utils \
+    xfonts-100dpi \
+    xfonts-75dpi \
+    xfonts-scalable \
+    x11-apps \
+    xauth \
+    # noVNC (web-based VNC client)
+    novnc \
+    # Chrome dependency libraries
+    gconf-service \
+    libasound2 \
+    libatk1.0-0 \
+    libatk-bridge2.0-0 \
+    libc6 \
+    libcairo2 \
+    libcups2 \
+    libdbus-1-3 \
+    libdrm2 \
+    libexpat1 \
+    libfontconfig1 \
+    libgbm1 \
+    libgcc1 \
+    libgconf-2-4 \
+    libgdk-pixbuf2.0-0 \
+    libglib2.0-0 \
+    libgtk-3-0 \
+    libnspr4 \
+    libnss3 \
+    libpango-1.0-0 \
+    libpangocairo-1.0-0 \
+    libstdc++6 \
+    libx11-6 \
+    libx11-xcb1 \
+    libxcb1 \
+    libxcomposite1 \
+    libxcursor1 \
+    libxdamage1 \
+    libxext6 \
+    libxfixes3 \
+    libxi6 \
+    libxkbcommon0 \
+    libxrandr2 \
+    libxrender1 \
+    libxss1 \
+    libxtst6 \
+    lsb-release \
+    xdg-utils \
+    # Fonts
+    fonts-liberation \
+    fonts-ipafont-gothic \
+    fonts-wqy-zenhei \
+    fonts-thai-tlwg \
+    fonts-kacst \
+    fonts-freefont-ttf \
+    # Utilities
+    procps \
+    # VAAPI hardware acceleration
     vainfo \
-    libva-wayland2 \
-    gstreamer1.0-vaapi \
-    gstreamer1.0-plugins-bad \
-    gstreamer1.0-plugins-good \
-    gstreamer1.0-plugins-ugly \
-    gstreamer1.0-gl \
-    ffmpeg && \
-  echo "**** install nodejs ****" && \
-  curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - && \
-  apt-get install -y nodejs && \
-  echo "**** cleanup ****" && \
-  apt-get autoclean && \
-  rm -rf \
-    /config/.cache \
-    /var/lib/apt/lists/* \
-    /var/tmp/* \
-    /tmp/* && \
-  npm i -g npm && \
-  npm i -g prismcast
+    libva2 \
+    libva-drm2 \
+    libva-x11-2 \
+    intel-media-va-driver \
+    mesa-va-drivers \
+    # ffmpeg with VAAPI support
+    ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
 
-# add local files
-COPY /root /
+# Install Google Chrome.
+RUN wget -q -O /tmp/google-chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb \
+    && apt-get update \
+    && apt-get install -y /tmp/google-chrome.deb \
+    && rm /tmp/google-chrome.deb \
+    && rm -rf /var/lib/apt/lists/*
 
+# Install PrismCast.
+RUN npm install -g prismcast
+
+# Chrome wrapper with VAAPI flags and no-sandbox for rootless containers.
+COPY chrome-no-sandbox.sh /usr/local/bin/chrome-no-sandbox
+RUN chmod +x /usr/local/bin/chrome-no-sandbox
+
+# Entrypoint: starts Xvfb, x11vnc, noVNC, then PrismCast.
+COPY docker-entrypoint.sh /usr/local/bin/
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+
+# VNC password directory.
+RUN mkdir -p /root/.vnc
+
+ENV DISPLAY=:99
+ENV CHROME_BIN=/usr/local/bin/chrome-no-sandbox
 ENV PRISMCAST_CONTAINER=1
 ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
 
-# ports and volumes
-EXPOSE 3000 5589
+# 5589 = PrismCast web UI / HLS / MPEG-TS
+# 5900 = VNC
+# 6080 = noVNC
+# 5004 = HDHomeRun emulation
+EXPOSE 5589 5900 6080 5004
 
-VOLUME /config
-
-HEALTHCHECK --interval=30s --timeout=15s --start-period=45s \
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s \
     CMD wget -q --spider http://localhost:5589/health || exit 1
+
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

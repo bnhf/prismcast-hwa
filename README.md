@@ -1,6 +1,6 @@
 # prismcast-hwa
 
-PrismCast with VAAPI hardware-accelerated video encoding and decoding.
+PrismCast with VAAPI hardware-accelerated video encoding and decoding. A fork of [PrismCast](https://github.com/hjdhjd/prismcast) that adds GPU acceleration for smoother streaming.
 
 ## Docker Compose
 
@@ -8,25 +8,12 @@ PrismCast with VAAPI hardware-accelerated video encoding and decoding.
 services:
   prismcast-hwa:
     image: ghcr.io/mackid1993/prismcast-hwa:latest
+    network_mode: host
     environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=America/New_York
       - DRINODE=/dev/dri/renderD128
-      - DRI_NODE=/dev/dri/renderD128
-      - SELKIES_MANUAL_WIDTH=1920
-      - SELKIES_MANUAL_HEIGHT=1080
-      - MAX_RESOLUTION=1920x1080
-      - TITLE=Prismcast
-      - DISABLE_IPV6=true
-      - NO_GAMEPAD=true
-      - SELKIES_UI_SIDEBAR_SHOW_CLIPBOARD=false
-      - SELKIES_UI_SIDEBAR_SHOW_GAMEPADS=false
-      - SELKIES_UI_SIDEBAR_SHOW_GAMING_MODE=false
-      - SELKIES_MICROPHONE_ENABLED=false
-      - SELKIES_CLIPBOARD_ENABLED=false
-      - SELKIES_SECOND_SCREEN=false
-      - SELKIES_ENABLE_BINARY_CLIPBOARD=false
+      - SCREEN_WIDTH=1920
+      - SCREEN_HEIGHT=1080
+      - QUALITY_PRESET=1080p-high
       # Uncomment below to force a specific VA-API driver:
       # - LIBVA_DRIVER_NAME=iHD   # Intel (Broadwell+)
       # - LIBVA_DRIVER_NAME=i965  # Intel (older)
@@ -34,14 +21,19 @@ services:
     devices:
       - /dev/dri:/dev/dri
     volumes:
-      - /opt/prismcast-hwa:/config
-    ports:
-      - 3000:3000
-      - 3001:3001
-      - 5589:5589
+      - /opt/prismcast-hwa:/root/.prismcast
     shm_size: "2gb"
     restart: unless-stopped
 ```
+
+## Ports
+
+| Port | Service | Description |
+|------|---------|-------------|
+| 5589 | Web UI | PrismCast web interface and HLS/MPEG-TS streaming |
+| 5900 | VNC | Direct VNC access to Chrome |
+| 6080 | noVNC | Browser-based VNC at `http://[IP]:6080/vnc.html` |
+| 5004 | HDHomeRun | HDHomeRun emulation for Plex |
 
 ## Hardware Acceleration
 
