@@ -126,8 +126,6 @@ default_floating_border none
 # Accept virtual input devices from wayvnc.
 seat seat0 xcursor_theme default 24
 focus_on_window_activation focus
-# Set headless output resolution.
-output HEADLESS-1 resolution ${SCREEN_WIDTH}x${SCREEN_HEIGHT}
 SWAYCFG
 
 echo "Starting sway compositor (${SCREEN_WIDTH}x${SCREEN_HEIGHT})..."
@@ -150,7 +148,13 @@ fi
 export WAYLAND_DISPLAY="$WAYLAND_SOCKET"
 echo "  Wayland display: ${WAYLAND_DISPLAY}"
 
-# Verify the headless output resolution.
+# Set headless output resolution via IPC (headless output is created after
+# config is parsed, so the config-time 'output' directive won't match it).
+echo "  Setting resolution to ${SCREEN_WIDTH}x${SCREEN_HEIGHT}..."
+swaymsg output HEADLESS-1 resolution "${SCREEN_WIDTH}x${SCREEN_HEIGHT}" 2>&1 || {
+  echo "  swaymsg failed, trying wlr-randr..."
+  wlr-randr --output HEADLESS-1 --custom-mode "${SCREEN_WIDTH}x${SCREEN_HEIGHT}" 2>&1 || true
+}
 echo "  Resolution: $(wlr-randr 2>/dev/null | grep -oP '\d+x\d+ px' | head -1)"
 
 # ---------------------------------------------------------------------------
