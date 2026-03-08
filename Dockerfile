@@ -74,6 +74,10 @@ RUN chmod +x /usr/local/bin/chrome-no-sandbox
 # Custom noVNC page that auto-connects with credentials (bypasses password dialog).
 COPY vnc.html /usr/share/novnc/vnc.html
 
+# Headless VNC client to keep weston display active.
+COPY vnc-keepalive.py /usr/local/bin/vnc-keepalive
+RUN chmod +x /usr/local/bin/vnc-keepalive
+
 # Entrypoint: starts weston (Wayland + VNC), noVNC, then PrismCast.
 COPY docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh

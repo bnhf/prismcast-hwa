@@ -151,10 +151,14 @@ export WAYLAND_DISPLAY="$WAYLAND_SOCKET"
 echo "  Wayland display: ${WAYLAND_DISPLAY}"
 echo "  Resolution: ${SCREEN_WIDTH}x${SCREEN_HEIGHT}@${REFRESH_RATE}Hz"
 
+# Headless VNC client — activates weston display so Chrome extensions work.
+python3 /usr/local/bin/vnc-keepalive localhost ${VNC_PORT} prismcast prismcast &
+sleep 1
+
 /usr/share/novnc/utils/novnc_proxy --vnc localhost:${VNC_PORT} --listen ${NOVNC_PORT} &
 sleep 1
 
-echo "noVNC: http://localhost:${NOVNC_PORT}/vnc.html?autoconnect=true&username=prismcast&password=prismcast"
+echo "noVNC: http://localhost:${NOVNC_PORT}/vnc.html"
 echo ""
 
 # ---------------------------------------------------------------------------
