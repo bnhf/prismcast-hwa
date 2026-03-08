@@ -118,9 +118,9 @@ export WLR_HEADLESS_OUTPUTS=1
 # Generate a minimal sway config (sway won't start without one).
 SWAY_CONFIG="${HOME}/.config/sway/config"
 mkdir -p "$(dirname "$SWAY_CONFIG")"
-cat > "$SWAY_CONFIG" << 'SWAYCFG'
+cat > "$SWAY_CONFIG" << SWAYCFG
 # Minimal headless sway config for PrismCast container.
-# No input devices, no status bar, no keybindings needed.
+output HEADLESS-1 mode ${SCREEN_WIDTH}x${SCREEN_HEIGHT}
 SWAYCFG
 
 echo "Starting sway compositor (${SCREEN_WIDTH}x${SCREEN_HEIGHT})..."
