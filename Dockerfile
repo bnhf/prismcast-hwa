@@ -108,11 +108,9 @@ RUN wget -q -O /tmp/google-chrome.deb https://dl.google.com/linux/direct/google-
 # Install PrismCast.
 RUN npm install -g prismcast
 
-# Patch PrismCast's MediaRecorder to use VP8 instead of H.264.
-# VP8 is a much lighter software encode for Chrome. The real H.264
-# encoding is offloaded to FFmpeg with VAAPI hardware acceleration.
+# Patch PrismCast to use user-configured frame rate instead of hardcoded 60.
 RUN find /usr/local/lib/node_modules/prismcast -name "setup.js" -exec \
-    sed -i 's|video/webm;codecs=h264,opus|video/webm;codecs=vp8,opus|g' {} \;
+    sed -i 's|maxFrameRate: 60|maxFrameRate: CONFIG.streaming.frameRate|g' {} \;
 
 # FFmpeg VAAPI wrapper — intercepts PrismCast's FFmpeg calls and replaces
 # the video passthrough (-c:v copy) with hardware H.264 encoding via VAAPI.
