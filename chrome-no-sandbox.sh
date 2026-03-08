@@ -1,6 +1,6 @@
 #!/bin/bash
 # Chrome wrapper with VAAPI hardware acceleration.
-# Uses ANGLE/Vulkan for GPU context and VAAPI for video encode/decode.
+# Uses ANGLE/GL for GPU context and VAAPI for video encode/decode.
 
 BIN=/usr/bin/google-chrome-stable
 
@@ -29,19 +29,18 @@ if pgrep chrome > /dev/null; then
 fi
 
 # Chrome feature flags for hardware-accelerated video.
+# ANGLE/GL path is required for VAAPI encode — Vulkan blocks the encode path.
 ENABLE_FEATURES="VaapiVideoDecoder"
 ENABLE_FEATURES="${ENABLE_FEATURES},VaapiVideoEncoder"
 ENABLE_FEATURES="${ENABLE_FEATURES},AcceleratedVideoEncoder"
 ENABLE_FEATURES="${ENABLE_FEATURES},VaapiVideoDecodeLinuxGL"
 ENABLE_FEATURES="${ENABLE_FEATURES},AcceleratedVideoDecodeLinuxGL"
 ENABLE_FEATURES="${ENABLE_FEATURES},VaapiIgnoreDriverChecks"
-ENABLE_FEATURES="${ENABLE_FEATURES},Vulkan"
-ENABLE_FEATURES="${ENABLE_FEATURES},DefaultANGLEVulkan"
-ENABLE_FEATURES="${ENABLE_FEATURES},VulkanFromANGLE"
 ENABLE_FEATURES="${ENABLE_FEATURES},CanvasOopRasterization"
 ENABLE_FEATURES="${ENABLE_FEATURES},UseSkiaRenderer"
 
 DISABLE_FEATURES="UseChromeOSDirectVideoDecoder"
+DISABLE_FEATURES="${DISABLE_FEATURES},UseOutOfProcessVideoDecoding"
 DISABLE_FEATURES="${DISABLE_FEATURES},CalculateNativeWinOcclusion"
 DISABLE_FEATURES="${DISABLE_FEATURES},IntensiveWakeUpThrottling"
 
@@ -58,7 +57,7 @@ exec ${BIN} \
   --enable-gpu-rasterization \
   --enable-zero-copy \
   --use-gl=angle \
-  --use-angle=vulkan \
+  --use-angle=gl \
   --enable-accelerated-video-decode \
   --enable-accelerated-video-encode \
   --disable-gpu-vsync \

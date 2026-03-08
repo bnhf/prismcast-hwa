@@ -106,7 +106,7 @@ RUN wget -q -O /tmp/google-chrome.deb https://dl.google.com/linux/direct/google-
 # Install PrismCast.
 RUN npm install -g prismcast
 
-# Chrome wrapper with VAAPI + Vulkan flags for hardware acceleration.
+# Chrome wrapper with VAAPI + GL flags for hardware acceleration.
 COPY chrome-no-sandbox.sh /usr/local/bin/chrome-no-sandbox
 RUN chmod +x /usr/local/bin/chrome-no-sandbox
 
@@ -121,6 +121,7 @@ ENV DISPLAY=:99
 ENV CHROME_BIN=/usr/local/bin/chrome-no-sandbox
 ENV PRISMCAST_CONTAINER=1
 ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
+ENV XDG_RUNTIME_DIR=/tmp/runtime-root
 
 # 5589 = PrismCast web UI / HLS / MPEG-TS
 # 5900 = VNC
