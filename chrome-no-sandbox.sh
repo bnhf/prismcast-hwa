@@ -1,11 +1,11 @@
 #!/bin/bash
 # Chrome wrapper — enables VAAPI hardware acceleration when a GPU is available,
 # falls back to safe software rendering when it isn't.
-# Runs Chrome as a Wayland client via cage compositor.
+# Runs Chrome as a Wayland client via sway compositor.
 
 BIN=/usr/bin/google-chrome-stable
 
-export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/runtime-root}"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/runtime-prismcast}"
 mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null
 export DRINODE="${DRINODE:-/dev/dri/renderD128}"
 

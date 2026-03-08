@@ -122,7 +122,6 @@ SWAY_CONFIG="${HOME}/.config/sway/config"
 mkdir -p "$(dirname "$SWAY_CONFIG")"
 cat > "$SWAY_CONFIG" << SWAYCFG
 # Minimal headless sway config for PrismCast container.
-output HEADLESS-1 mode ${SCREEN_WIDTH}x${SCREEN_HEIGHT}
 # Accept virtual input devices from wayvnc.
 seat seat0 xcursor_theme default 24
 focus_on_window_activation focus
@@ -148,12 +147,11 @@ fi
 export WAYLAND_DISPLAY="$WAYLAND_SOCKET"
 echo "  Wayland display: ${WAYLAND_DISPLAY}"
 
-# Set the headless output to the desired resolution.
-if command -v wlr-randr &>/dev/null; then
-  wlr-randr --output HEADLESS-1 --custom-mode "${SCREEN_WIDTH}x${SCREEN_HEIGHT}" 2>/dev/null || \
-    wlr-randr --output HEADLESS-1 --mode "${SCREEN_WIDTH}x${SCREEN_HEIGHT}" 2>/dev/null || true
-  echo "  Resolution set: $(wlr-randr 2>/dev/null | grep -oP '\d+x\d+' | head -1)"
-fi
+# Set the headless output to the desired resolution via swaymsg.
+# sway config `mode` may fail for headless outputs without predefined modes.
+swaymsg output HEADLESS-1 mode --custom "${SCREEN_WIDTH}x${SCREEN_HEIGHT}" 2>/dev/null || \
+  swaymsg output HEADLESS-1 resolution "${SCREEN_WIDTH}x${SCREEN_HEIGHT}" 2>/dev/null || true
+echo "  Resolution: $(swaymsg -t get_outputs 2>/dev/null | grep -oP '"current_mode":\{[^}]*"width":\K\d+' | head -1)x$(swaymsg -t get_outputs 2>/dev/null | grep -oP '"current_mode":\{[^}]*"height":\K\d+' | head -1)"
 
 # ---------------------------------------------------------------------------
 # Start wayvnc + noVNC
