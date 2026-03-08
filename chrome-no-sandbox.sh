@@ -13,4 +13,5 @@ ${BIN} \
   --test-type \
   --user-data-dir \
   --ozone-platform=wayland \
+  --disable-features=HttpsFirstBalancedModeAutoEnable \
    "$@" > /dev/null 2>&1
