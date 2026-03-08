@@ -79,6 +79,7 @@ exec ${BIN} \
   --disable-renderer-backgrounding \
   --disable-hang-monitor \
   --autoplay-policy=no-user-gesture-required \
+  --enable-logging=stderr --v=1 \
   "${GPU_ARGS[@]}" \
   ${ENABLE_FEATURES:+--enable-features="${ENABLE_FEATURES}"} \
   --disable-features="${DISABLE_FEATURES}" \
