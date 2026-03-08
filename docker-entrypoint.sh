@@ -13,6 +13,9 @@ REFRESH_RATE=${REFRESH_RATE:-60}
 VNC_PORT=${VNC_PORT:-5900}
 NOVNC_PORT=${NOVNC_PORT:-6080}
 
+# Give the puppeteer-stream extension more time to initialize in containers.
+export BROWSER_INIT_TIMEOUT="${BROWSER_INIT_TIMEOUT:-5000}"
+
 # ---------------------------------------------------------------------------
 # VAAPI / GPU environment
 # ---------------------------------------------------------------------------
