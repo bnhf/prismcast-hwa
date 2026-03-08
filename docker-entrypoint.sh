@@ -81,10 +81,6 @@ if command -v vainfo &>/dev/null; then
 else
   echo "  vainfo not found"
 fi
-if command -v vulkaninfo &>/dev/null; then
-  echo "  Vulkan support:"
-  vulkaninfo --summary 2>&1 | sed 's/^/    /' || true
-fi
 echo ""
 
 # ---------------------------------------------------------------------------
@@ -167,6 +163,12 @@ if ! kill -0 $XSERVER_PID 2>/dev/null; then
   echo "Xvfb started (GPU acceleration may be limited)."
 else
   echo "Xorg started successfully."
+fi
+
+# Vulkan check runs after Xorg so it can connect to the X display.
+if command -v vulkaninfo &>/dev/null; then
+  echo "  Vulkan support:"
+  vulkaninfo --summary 2>&1 | sed 's/^/    /' || true
 fi
 
 # ---------------------------------------------------------------------------
