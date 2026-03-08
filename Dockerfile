@@ -86,6 +86,9 @@ RUN wget -q -O /tmp/google-chrome.deb https://dl.google.com/linux/direct/google-
 # Install PrismCast.
 RUN npm install -g prismcast
 
+# Non-root user — cage refuses to run as root.
+RUN groupadd -r prismcast && useradd -r -g prismcast -G video -m -s /bin/bash prismcast
+
 # Chrome wrapper with VAAPI flags for GPU-accelerated rendering.
 COPY chrome-no-sandbox.sh /usr/local/bin/chrome-no-sandbox
 RUN chmod +x /usr/local/bin/chrome-no-sandbox
@@ -94,13 +97,17 @@ RUN chmod +x /usr/local/bin/chrome-no-sandbox
 COPY docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
-# VNC password directory.
-RUN mkdir -p /root/.vnc
+# Data directories owned by prismcast user.
+RUN mkdir -p /home/prismcast/.prismcast /home/prismcast/.vnc \
+    && chown -R prismcast:prismcast /home/prismcast
 
 ENV CHROME_BIN=/usr/local/bin/chrome-no-sandbox
 ENV PRISMCAST_CONTAINER=1
 ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
-ENV XDG_RUNTIME_DIR=/tmp/runtime-root
+ENV XDG_RUNTIME_DIR=/tmp/runtime-prismcast
+ENV HOME=/home/prismcast
+
+USER prismcast
 
 # 5589 = PrismCast web UI / HLS / MPEG-TS
 # 5900 = VNC

@@ -18,7 +18,7 @@ NOVNC_PORT=${NOVNC_PORT:-6080}
 export DRINODE="${DRINODE:-${DRI_NODE:-/dev/dri/renderD128}}"
 export DRI_NODE="${DRINODE}"
 
-export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/runtime-root}"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/runtime-prismcast}"
 mkdir -p "$XDG_RUNTIME_DIR"
 chmod 0700 "$XDG_RUNTIME_DIR"
 
@@ -49,7 +49,7 @@ fi
 # ---------------------------------------------------------------------------
 # PrismCast directories
 # ---------------------------------------------------------------------------
-DATA_DIR="${PRISMCAST_DATA_DIR:-/root/.prismcast}"
+DATA_DIR="${PRISMCAST_DATA_DIR:-${HOME}/.prismcast}"
 LOGFILE="${PRISMCAST_LOG_FILE:-${DATA_DIR}/prismcast.log}"
 
 echo "Starting PrismCast HWA (Wayland)..."
@@ -85,18 +85,17 @@ trap cleanup SIGTERM SIGINT
 # ---------------------------------------------------------------------------
 # DBus session bus (Chrome tabCapture needs it for media IPC)
 # ---------------------------------------------------------------------------
-if command -v dbus-uuidgen &>/dev/null; then
-  dbus-uuidgen > /etc/machine-id 2>/dev/null || true
-  mkdir -p /run/dbus
-  dbus-daemon --system --fork 2>/dev/null || true
-  eval "$(dbus-launch --sh-syntax)" 2>/dev/null || true
-  export DBUS_SESSION_BUS_ADDRESS
+if command -v dbus-daemon &>/dev/null; then
+  # Use dbus-run-session if available (doesn't need dbus-x11).
+  # Otherwise start a session bus manually.
+  export DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR}/bus"
+  dbus-daemon --session --address="$DBUS_SESSION_BUS_ADDRESS" --fork 2>/dev/null || true
 fi
 
 # ---------------------------------------------------------------------------
 # Reset Chrome GPU crash state from previous runs
 # ---------------------------------------------------------------------------
-CHROME_DATA="${PRISMCAST_CHROME_DATA_DIR:-/root/.prismcast/chromedata}"
+CHROME_DATA="${PRISMCAST_CHROME_DATA_DIR:-${HOME}/.prismcast/chromedata}"
 CHROME_STATE="${CHROME_DATA}/Local State"
 if [ -f "$CHROME_STATE" ]; then
   if grep -q '"gpu_mode_disabled"\|"hardware_acceleration_mode"\|"gpu_compositing_disabled"' "$CHROME_STATE" 2>/dev/null; then
@@ -114,8 +113,6 @@ rm -rf "${CHROME_DATA}/GPUCache" "${CHROME_DATA}/ShaderCache" \
 # With a GPU, wlroots composites via EGL/DRM — frames stay in GPU memory.
 export WLR_BACKENDS=headless
 export WLR_LIBINPUT_NO_DEVICES=1
-
-# Set the virtual output resolution.
 export WLR_HEADLESS_OUTPUTS=1
 
 echo "Starting cage compositor (${SCREEN_WIDTH}x${SCREEN_HEIGHT})..."
