@@ -9,51 +9,20 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
     && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
 
+# Install Google Chrome (let apt resolve its dependencies).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends wget gnupg \
+    && wget -q -O /tmp/google-chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb \
+    && apt-get install -y /tmp/google-chrome.deb \
+    && rm /tmp/google-chrome.deb \
+    && rm -rf /var/lib/apt/lists/*
+
+# Wayland compositor, VNC, VAAPI, fonts, utilities.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl \
-    wget \
-    gnupg \
-    ca-certificates \
     # Wayland compositor (weston 13 has built-in VNC backend)
     weston \
     # noVNC (web-based VNC client for provider authentication)
     novnc \
-    # Chrome dependency libraries
-    libasound2t64 \
-    libatk1.0-0t64 \
-    libatk-bridge2.0-0t64 \
-    libc6 \
-    libcairo2 \
-    libcups2t64 \
-    libdbus-1-3 \
-    libdrm2 \
-    libexpat1 \
-    libfontconfig1 \
-    libgbm1 \
-    libgcc-s1 \
-    libgdk-pixbuf-2.0-0 \
-    libglib2.0-0t64 \
-    libgtk-3-0t64 \
-    libnspr4 \
-    libnss3 \
-    libpango-1.0-0 \
-    libpangocairo-1.0-0 \
-    libstdc++6 \
-    libx11-6 \
-    libx11-xcb1 \
-    libxcb1 \
-    libxcomposite1 \
-    libxcursor1 \
-    libxdamage1 \
-    libxext6 \
-    libxfixes3 \
-    libxi6 \
-    libxkbcommon0 \
-    libxrandr2 \
-    libxrender1 \
-    libxss1 \
-    libxtst6 \
-    xdg-utils \
     # Fonts
     fonts-liberation \
     fonts-ipafont-gothic \
@@ -61,12 +30,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-thai-tlwg \
     fonts-kacst \
     fonts-freefont-ttf \
-    # DBus (Chrome's tabCapture API needs a session bus for media IPC)
+    # DBus
     dbus \
     dbus-x11 \
     # Utilities
     procps \
-    # VAAPI hardware acceleration (video decode/encode via /dev/dri)
+    xdg-utils \
+    # VAAPI hardware acceleration
     vainfo \
     libva2 \
     libva-drm2 \
@@ -75,13 +45,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     # EGL / OpenGL
     libegl1-mesa \
     libgl1-mesa-dri \
-    && rm -rf /var/lib/apt/lists/*
-
-# Install Google Chrome.
-RUN wget -q -O /tmp/google-chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb \
-    && apt-get update \
-    && apt-get install -y /tmp/google-chrome.deb \
-    && rm /tmp/google-chrome.deb \
     && rm -rf /var/lib/apt/lists/*
 
 # Install PrismCast.
@@ -119,10 +82,6 @@ ENV HOME=/home/prismcast
 
 USER prismcast
 
-# 5589 = PrismCast web UI / HLS / MPEG-TS
-# 5900 = VNC
-# 6080 = noVNC
-# 5004 = HDHomeRun emulation
 EXPOSE 5589 5900 6080 5004
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=30s \
