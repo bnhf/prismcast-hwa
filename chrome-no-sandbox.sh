@@ -42,6 +42,8 @@ ENABLE_FEATURES="${ENABLE_FEATURES},CanvasOopRasterization"
 ENABLE_FEATURES="${ENABLE_FEATURES},UseSkiaRenderer"
 
 DISABLE_FEATURES="UseChromeOSDirectVideoDecoder"
+DISABLE_FEATURES="${DISABLE_FEATURES},CalculateNativeWinOcclusion"
+DISABLE_FEATURES="${DISABLE_FEATURES},IntensiveWakeUpThrottling"
 
 exec ${BIN} \
   --no-first-run \
@@ -62,6 +64,11 @@ exec ${BIN} \
   --disable-gpu-vsync \
   --disable-frame-rate-limit \
   --disable-gpu-process-crash-limit \
+  --disable-background-timer-throttling \
+  --disable-backgrounding-occluded-windows \
+  --disable-renderer-backgrounding \
+  --disable-hang-monitor \
+  --autoplay-policy=no-user-gesture-required \
   --enable-features="${ENABLE_FEATURES}" \
   --disable-features="${DISABLE_FEATURES}" \
   "$@"
