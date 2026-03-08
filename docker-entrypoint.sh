@@ -162,6 +162,11 @@ if ! kill -0 $XSERVER_PID 2>/dev/null; then
   echo "Xvfb started (GPU acceleration may be limited)."
 else
   echo "Xorg started successfully."
+  # Set the exact resolution requested by the user.
+  if command -v xrandr &>/dev/null; then
+    xrandr --output default -s "${SCREEN_WIDTH}x${SCREEN_HEIGHT}" 2>/dev/null || \
+      echo "  Note: xrandr could not set ${SCREEN_WIDTH}x${SCREEN_HEIGHT}"
+  fi
 fi
 
 # Vulkan check runs after Xorg so it can connect to the X display.

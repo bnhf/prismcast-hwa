@@ -19,6 +19,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     xvfb \
     x11vnc \
     x11-xkb-utils \
+    x11-xserver-utils \
     xfonts-100dpi \
     xfonts-75dpi \
     xfonts-scalable \
