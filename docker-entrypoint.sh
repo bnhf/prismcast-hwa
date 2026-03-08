@@ -114,7 +114,7 @@ WESTON_CONFIG="${HOME}/.config/weston.ini"
 mkdir -p "$(dirname "$WESTON_CONFIG")"
 cat > "$WESTON_CONFIG" << WESTONCFG
 [core]
-backend=vnc
+backend=vnc-backend.so
 xwayland=false
 
 [vnc]
