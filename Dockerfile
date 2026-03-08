@@ -9,7 +9,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     wget \
     gnupg \
     ca-certificates \
-    # X11 / virtual display (Xorg + dummy driver for DRI3 GPU access)
+    # X11 / virtual display (Xorg + dummy driver for DRI3/GPU access)
     xserver-xorg-core \
     xserver-xorg-video-dummy \
     xvfb \

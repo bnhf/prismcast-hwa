@@ -96,13 +96,18 @@ rm -rf "${CHROME_DATA}/Default/GPUCache" 2>/dev/null || true
 # Start Xorg with dummy driver (provides DRI3 for GPU/VAAPI access).
 # Unlike Xvfb (pure software), Xorg+dummy loads DRI3/GLX modules so
 # Chrome can reach /dev/dri render nodes for hardware acceleration.
+# Falls back to Xvfb if Xorg cannot start.
 # ---------------------------------------------------------------------------
 rm -f /tmp/.X${DISPLAY_NUM}-lock /tmp/.X11-unix/X${DISPLAY_NUM}
 
+# Docker containers lack /dev/tty* device nodes that Xorg needs for VT
+# management. Create a minimal one so Xorg doesn't crash on open().
+if [ ! -e /dev/tty1 ]; then
+  mknod /dev/tty1 c 4 1 2>/dev/null || true
+fi
+
+XSERVER_PID=""
 echo "Starting Xorg (dummy driver)..."
-# In Docker there is no real VT/console, so we must tell Xorg not to
-# manage VT switching. Using 'vt7' with '-novtswitch -sharevts' avoids
-# the "open /dev/tty0: No such file" fatal error.
 Xorg ${DISPLAY} \
   -config /etc/X11/xorg.conf \
   -noreset \
@@ -112,20 +117,23 @@ Xorg ${DISPLAY} \
   -nolisten tcp \
   -novtswitch \
   -sharevts \
-  vt7 &
-XORG_PID=$!
+  -keeptty \
+  -logfile /tmp/Xorg.log \
+  vt1 2>/dev/null &
+XSERVER_PID=$!
 sleep 2
 
-if ! kill -0 $XORG_PID 2>/dev/null; then
-  echo "WARNING: Xorg failed to start, falling back to Xvfb..."
+if ! kill -0 $XSERVER_PID 2>/dev/null; then
+  echo "WARNING: Xorg failed to start (see /tmp/Xorg.log). Falling back to Xvfb..."
+  [ -f /tmp/Xorg.log ] && tail -5 /tmp/Xorg.log | sed 's/^/  /'
   Xvfb ${DISPLAY} -screen 0 ${SCREEN_WIDTH}x${SCREEN_HEIGHT}x${SCREEN_DEPTH} &
-  XORG_PID=$!
+  XSERVER_PID=$!
   sleep 2
-  if ! kill -0 $XORG_PID 2>/dev/null; then
+  if ! kill -0 $XSERVER_PID 2>/dev/null; then
     echo "ERROR: Both Xorg and Xvfb failed to start."
     exit 1
   fi
-  echo "Xvfb started (GPU acceleration unavailable)."
+  echo "Xvfb started (GPU acceleration may be limited)."
 else
   echo "Xorg started successfully."
 fi
