@@ -131,7 +131,7 @@ numlock-on=true
 WESTONCFG
 
 echo "Starting weston compositor (${SCREEN_WIDTH}x${SCREEN_HEIGHT}@${REFRESH_RATE}Hz, VNC on port ${VNC_PORT})..."
-weston --config="$WESTON_CONFIG" &
+weston --config="$WESTON_CONFIG" --disable-transport-layer-security &
 WESTON_PID=$!
 sleep 2
 
