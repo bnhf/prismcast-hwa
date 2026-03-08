@@ -89,7 +89,9 @@ RUN wget -q -O /tmp/google-chrome.deb https://dl.google.com/linux/direct/google-
 RUN npm install -g prismcast
 
 # Non-root user — sway/cage refuse to run as root.
-RUN groupadd -r prismcast && useradd -r -g prismcast -G video,input -m -s /bin/bash prismcast
+RUN getent group input >/dev/null || groupadd -r input \
+    && groupadd -r prismcast \
+    && useradd -r -g prismcast -G video,input -m -s /bin/bash prismcast
 
 # Chrome wrapper with VAAPI flags for GPU-accelerated rendering.
 COPY chrome-no-sandbox.sh /usr/local/bin/chrome-no-sandbox
