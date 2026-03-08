@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>PrismCast VNC</title>
+    <meta charset="utf-8">
+    <style>
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
+        #screen { width: 100%; height: 100%; }
+    </style>
+</head>
+<body>
+    <div id="screen"></div>
+    <script type="module">
+        import RFB from './core/rfb.js';
+        const url = 'ws://' + window.location.hostname + ':' + window.location.port + '/websockify';
+        const rfb = new RFB(document.getElementById('screen'), url, {
+            credentials: { username: 'prismcast', password: 'prismcast' }
+        });
+        rfb.scaleViewport = true;
+        rfb.resizeSession = false;
+    </script>
+</body>
+</html>

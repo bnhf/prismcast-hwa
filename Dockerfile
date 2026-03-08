@@ -71,6 +71,9 @@ RUN chmod -R a+rX /opt/google/chrome/WidevineCdm 2>/dev/null || true
 COPY chrome-no-sandbox.sh /usr/local/bin/chrome-no-sandbox
 RUN chmod +x /usr/local/bin/chrome-no-sandbox
 
+# Custom noVNC page that auto-connects with credentials (bypasses password dialog).
+COPY vnc.html /usr/share/novnc/vnc.html
+
 # Entrypoint: starts weston (Wayland + VNC), noVNC, then PrismCast.
 COPY docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
