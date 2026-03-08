@@ -1,9 +1,6 @@
 #!/bin/bash
 BIN=/usr/bin/google-chrome-stable
 
-# PrismCast extension path (puppeteer-stream bundles it at <pkg>/extension/).
-EXT_DIR=/usr/lib/node_modules/prismcast/extension
-
 # Cleanup stale singleton locks from previous runs.
 if pgrep chrome > /dev/null; then
   rm -f "$HOME/.config/google-chrome/Singleton"*
@@ -28,6 +25,4 @@ exec ${BIN} \
   --user-data-dir \
   --ozone-platform=wayland \
   --enable-unsafe-extension-debugging \
-  --load-extension=${EXT_DIR} \
-  --disable-extensions-except=${EXT_DIR} \
   "${ARGS[@]}"

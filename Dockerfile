@@ -59,6 +59,27 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Install PrismCast.
 RUN npm i -g npm && npm i -g prismcast
 
+# Fix puppeteer-core bug: Promise.all([arr.map(...)]) wraps the map result
+# in an extra array so the install-extension promises are never awaited.
+# The extension isn't loaded when puppeteer-stream navigates to it.
+# Fix: Promise.all([arr.map(...)]) → Promise.all(arr.map(...))
+RUN node << 'PATCH'
+const fs = require('fs');
+const p = require.resolve('puppeteer-core/lib/esm/puppeteer/node/BrowserLauncher.js');
+let c = fs.readFileSync(p, 'utf8');
+const buggy  = /await Promise\.all\(\[\s*\n(\s*)enableExtensions\.map\(path => \{\s*\n\s*return browser\.installExtension\(path\);\s*\n\s*\}\),\s*\n\s*\]\);/;
+const m = c.match(buggy);
+if (m) {
+  const indent = m[1];
+  const fixed = `await Promise.all(\n${indent}enableExtensions.map(path => {\n${indent}    return browser.installExtension(path);\n${indent}})\n${indent.slice(4)});`;
+  c = c.replace(buggy, fixed);
+  fs.writeFileSync(p, c);
+  console.log('Patched BrowserLauncher.js: fixed Promise.all extension install bug');
+} else {
+  console.error('WARNING: Pattern not found — may already be fixed');
+}
+PATCH
+
 # Non-root user.
 RUN getent group input >/dev/null || groupadd -r input \
     && groupadd -r prismcast \
