@@ -17,9 +17,6 @@ ENABLE_FEATURES="VaapiVideoDecoder"
 ENABLE_FEATURES="${ENABLE_FEATURES},VaapiVideoEncoder"
 ENABLE_FEATURES="${ENABLE_FEATURES},VaapiVideoDecodeLinuxGL"
 ENABLE_FEATURES="${ENABLE_FEATURES},VaapiIgnoreDriverChecks"
-ENABLE_FEATURES="${ENABLE_FEATURES},Vulkan"
-ENABLE_FEATURES="${ENABLE_FEATURES},DefaultANGLEVulkan"
-ENABLE_FEATURES="${ENABLE_FEATURES},VulkanFromANGLE"
 ENABLE_FEATURES="${ENABLE_FEATURES},CanvasOopRasterization"
 ENABLE_FEATURES="${ENABLE_FEATURES},UseSkiaRenderer"
 
@@ -29,6 +26,7 @@ exec ${BIN} \
   --no-first-run \
   --no-sandbox \
   --disable-setuid-sandbox \
+  --disable-gpu-sandbox \
   --password-store=basic \
   --simulate-outdated-no-au='Tue, 31 Dec 2099 23:59:59 GMT' \
   --start-maximized \

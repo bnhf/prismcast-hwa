@@ -75,6 +75,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libva-x11-2 \
     intel-media-va-driver \
     mesa-va-drivers \
+    # EGL / OpenGL (required for --use-gl=egl under Xvfb)
+    libegl1-mesa \
+    libgl1-mesa-dri \
+    libgl1-mesa-glx \
     # ffmpeg with VAAPI support
     ffmpeg \
     && rm -rf /var/lib/apt/lists/*
