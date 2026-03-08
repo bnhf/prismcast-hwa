@@ -98,6 +98,15 @@ if command -v vainfo &>/dev/null; then
 else
   echo "  vainfo not found"
 fi
+
+# FFmpeg VAAPI check.
+if command -v ffmpeg &>/dev/null; then
+  echo "  FFmpeg: $(ffmpeg -version 2>/dev/null | head -1)"
+  echo "  FFmpeg VAAPI encoders:"
+  ffmpeg -encoders 2>/dev/null | grep -i vaapi | sed 's/^/    /' || echo "    (none)"
+else
+  echo "  WARNING: ffmpeg not found — encoding will use software fallback"
+fi
 echo ""
 
 # ---------------------------------------------------------------------------
