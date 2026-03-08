@@ -7,15 +7,12 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN sed -i 's/Components: main/Components: main non-free non-free-firmware/' /etc/apt/sources.list.d/debian.sources 2>/dev/null || \
     sed -i 's/bookworm main/bookworm main non-free non-free-firmware/' /etc/apt/sources.list 2>/dev/null || true
 
-# Install system dependencies: X11, VNC, noVNC, Chrome prereqs, VAAPI, Vulkan.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     wget \
     gnupg \
     ca-certificates \
-    # X11 / virtual display (Xorg + dummy driver for DRI3/GPU access)
-    xserver-xorg-core \
-    xserver-xorg-video-dummy \
+    # Xvfb virtual framebuffer (lightweight, no hardware drivers needed)
     xvfb \
     x11vnc \
     x11-xkb-utils \
@@ -23,12 +20,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     xfonts-100dpi \
     xfonts-75dpi \
     xfonts-scalable \
-    x11-apps \
     xauth \
-    # noVNC (web-based VNC client)
+    # noVNC (web-based VNC client for provider authentication)
     novnc \
     # Chrome dependency libraries
-    gconf-service \
     libasound2 \
     libatk1.0-0 \
     libatk-bridge2.0-0 \
@@ -41,7 +36,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libfontconfig1 \
     libgbm1 \
     libgcc1 \
-    libgconf-2-4 \
     libgdk-pixbuf2.0-0 \
     libglib2.0-0 \
     libgtk-3-0 \
@@ -85,15 +79,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libva-x11-2 \
     intel-media-va-driver-non-free \
     mesa-va-drivers \
-    # Vulkan (ANGLE uses Vulkan to access /dev/dri without X11 EGL)
+    # Vulkan (Chrome ANGLE backend for GPU access)
     mesa-vulkan-drivers \
     libvulkan1 \
-    vulkan-tools \
     # EGL / OpenGL
     libegl1-mesa \
     libgl1-mesa-dri \
     libgl1-mesa-glx \
-    mesa-utils \
     # FFmpeg with VAAPI support for hardware H264 encoding
     ffmpeg \
     && rm -rf /var/lib/apt/lists/*
@@ -122,7 +114,7 @@ RUN chmod +x /root/channels-dvr/latest/ffmpeg
 COPY chrome-no-sandbox.sh /usr/local/bin/chrome-no-sandbox
 RUN chmod +x /usr/local/bin/chrome-no-sandbox
 
-# Entrypoint: starts Xorg, x11vnc, noVNC, then PrismCast.
+# Entrypoint: starts Xvfb, x11vnc, noVNC, then PrismCast.
 COPY docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
