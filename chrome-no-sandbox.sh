@@ -33,11 +33,12 @@ exec ${BIN} \
   --ignore-gpu-blocklist \
   --enable-gpu-rasterization \
   --enable-zero-copy \
-  --use-gl=egl \
+  --use-gl=angle \
+  --use-angle=vulkan \
   --enable-accelerated-video-decode \
   --disable-gpu-vsync \
   --disable-frame-rate-limit \
-  --in-process-gpu \
+  --disable-gpu-process-crash-limit \
   --enable-features="${ENABLE_FEATURES}" \
   --disable-features="${DISABLE_FEATURES}" \
   "$@"
