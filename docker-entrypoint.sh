@@ -123,11 +123,11 @@ cat > "$SWAY_CONFIG" << SWAYCFG
 # Remove window decorations so Chrome gets the full output area.
 default_border none
 default_floating_border none
-titlebar_padding 0
-titlebar_border_thickness 0
 # Accept virtual input devices from wayvnc.
 seat seat0 xcursor_theme default 24
 focus_on_window_activation focus
+# Set headless output resolution.
+output HEADLESS-1 resolution ${SCREEN_WIDTH}x${SCREEN_HEIGHT}
 SWAYCFG
 
 echo "Starting sway compositor (${SCREEN_WIDTH}x${SCREEN_HEIGHT})..."
@@ -150,9 +150,7 @@ fi
 export WAYLAND_DISPLAY="$WAYLAND_SOCKET"
 echo "  Wayland display: ${WAYLAND_DISPLAY}"
 
-# Set the headless output to the desired resolution.
-# wlr-randr --custom-mode creates a new mode on the headless output.
-wlr-randr --output HEADLESS-1 --custom-mode "${SCREEN_WIDTH}x${SCREEN_HEIGHT}" 2>/dev/null || true
+# Verify the headless output resolution.
 echo "  Resolution: $(wlr-randr 2>/dev/null | grep -oP '\d+x\d+ px' | head -1)"
 
 # ---------------------------------------------------------------------------
