@@ -3,12 +3,37 @@ set -e
 
 export CHROME_BIN=/usr/bin/wrapped-chrome-wayland
 
+# ---------------------------------------------------------------------------
+# VAAPI / GPU environment setup
+# ---------------------------------------------------------------------------
+export DRINODE="${DRINODE:-${DRI_NODE:-/dev/dri/renderD128}}"
+export DRI_NODE="${DRINODE}"
+
+if [ -n "${LIBVA_DRIVER_NAME}" ]; then
+  export LIBVA_DRIVER_NAME
+fi
+
+export GST_VAAPI_ALL_DRIVERS=1
+
 # Resolve PrismCast directories from environment variables, falling back to the same defaults PrismCast uses internally.
 DATA_DIR="${PRISMCAST_DATA_DIR:-/config/.prismcast}"
 LOGFILE="${PRISMCAST_LOG_FILE:-${DATA_DIR}/prismcast.log}"
 
 echo "  PrismCast Port: ${PORT:-5589}"
 echo "  Data Directory: ${DATA_DIR}"
+
+# ---------------------------------------------------------------------------
+# GPU diagnostics
+# ---------------------------------------------------------------------------
+echo ""
+echo "  GPU render node: ${DRINODE}"
+if command -v vainfo &>/dev/null; then
+  echo "  VA-API support:"
+  vainfo --display drm --device "${DRINODE}" 2>&1 | grep -E '(vainfo|Driver|Profile)' | sed 's/^/    /' || echo "    (vainfo query failed — check /dev/dri permissions)"
+else
+  echo "  vainfo not found — install vainfo package for GPU diagnostics"
+fi
+echo ""
 
 # Graceful shutdown handler. We terminate PrismCast first because it has its own shutdown handler that closes the browser and active streams cleanly. After
 # PrismCast exits, we kill the remaining background services (Xvfb, x11vnc, noVNC, tail).

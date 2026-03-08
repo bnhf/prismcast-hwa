@@ -24,7 +24,15 @@ RUN \
   fi && \
   apt-get update && \
   apt-get install -y --no-install-recommends \
-    google-chrome-stable=${CHROME_VERSION} && \
+    google-chrome-stable=${CHROME_VERSION} \
+    vainfo \
+    libva-wayland2 \
+    gstreamer1.0-vaapi \
+    gstreamer1.0-plugins-bad \
+    gstreamer1.0-plugins-good \
+    gstreamer1.0-plugins-ugly \
+    gstreamer1.0-gl \
+    ffmpeg && \
   echo "**** install nodejs ****" && \
   curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - && \
   apt-get install -y nodejs && \
