@@ -1,18 +1,17 @@
 # syntax=docker/dockerfile:1
-FROM node:22-slim
+FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Enable non-free for Intel media driver (full codec support for Gen12+).
-RUN sed -i 's/Components: main/Components: main non-free non-free-firmware/' /etc/apt/sources.list.d/debian.sources 2>/dev/null || \
-    sed -i 's/bookworm main/bookworm main non-free non-free-firmware/' /etc/apt/sources.list 2>/dev/null || true
+# Node.js 22.x from nodesource.
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates gnupg \
+    && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
+    && apt-get install -y --no-install-recommends nodejs \
+    && rm -rf /var/lib/apt/lists/*
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl \
     wget \
-    gnupg \
-    ca-certificates \
-    # Xvfb virtual framebuffer (lightweight, no hardware drivers needed)
+    # Xvfb virtual framebuffer
     xvfb \
     x11vnc \
     x11-xkb-utils \
@@ -24,21 +23,19 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     # noVNC (web-based VNC client for provider authentication)
     novnc \
     # Chrome dependency libraries
-    libasound2 \
-    libatk1.0-0 \
-    libatk-bridge2.0-0 \
-    libc6 \
+    libasound2t64 \
+    libatk1.0-0t64 \
+    libatk-bridge2.0-0t64 \
     libcairo2 \
-    libcups2 \
+    libcups2t64 \
     libdbus-1-3 \
     libdrm2 \
     libexpat1 \
     libfontconfig1 \
     libgbm1 \
-    libgcc1 \
-    libgdk-pixbuf2.0-0 \
-    libglib2.0-0 \
-    libgtk-3-0 \
+    libgdk-pixbuf-2.0-0 \
+    libglib2.0-0t64 \
+    libgtk-3-0t64 \
     libnspr4 \
     libnss3 \
     libpango-1.0-0 \
@@ -58,7 +55,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libxrender1 \
     libxss1 \
     libxtst6 \
-    lsb-release \
     xdg-utils \
     # Fonts
     fonts-liberation \
@@ -83,11 +79,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     mesa-vulkan-drivers \
     libvulkan1 \
     # EGL / OpenGL
-    libegl1-mesa \
+    libegl1 \
     libgl1-mesa-dri \
-    libgl1-mesa-glx \
-    # FFmpeg with VAAPI support for hardware H264 encoding
-    ffmpeg \
+    libglx-mesa0 \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Google Chrome.
@@ -103,12 +97,6 @@ RUN npm install -g prismcast
 # Patch PrismCast to use user-configured frame rate instead of hardcoded 60.
 RUN find /usr/local/lib/node_modules/prismcast -name "setup.js" -exec \
     sed -i 's|maxFrameRate: 60|maxFrameRate: CONFIG.streaming.frameRate|g' {} \;
-
-# FFmpeg VAAPI wrapper — intercepts PrismCast's FFmpeg calls and replaces
-# the video passthrough (-c:v copy) with hardware H.264 encoding via VAAPI.
-# Placed at ~/channels-dvr/latest/ffmpeg which PrismCast checks first.
-COPY ffmpeg-vaapi-wrapper.sh /root/channels-dvr/latest/ffmpeg
-RUN chmod +x /root/channels-dvr/latest/ffmpeg
 
 # Chrome wrapper with VAAPI flags for GPU-accelerated rendering.
 COPY chrome-no-sandbox.sh /usr/local/bin/chrome-no-sandbox
