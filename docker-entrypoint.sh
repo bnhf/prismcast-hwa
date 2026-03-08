@@ -21,6 +21,11 @@ export DISPLAY=:${DISPLAY_NUM}
 export DRINODE="${DRINODE:-${DRI_NODE:-/dev/dri/renderD128}}"
 export DRI_NODE="${DRINODE}"
 
+# Vulkan/EGL/Wayland tooling needs XDG_RUNTIME_DIR.
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/runtime-root}"
+mkdir -p "$XDG_RUNTIME_DIR"
+chmod 0700 "$XDG_RUNTIME_DIR"
+
 # Let libva auto-detect the correct driver unless explicitly overridden.
 # If auto-detect fails (va_openDriver returns -1), try iHD (Intel Gen8+).
 if [ -n "${LIBVA_DRIVER_NAME}" ]; then
