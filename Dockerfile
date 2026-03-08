@@ -51,7 +51,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libva-drm2 \
     intel-media-va-driver \
     mesa-va-drivers \
-    libegl1-mesa \
+    libegl-mesa0 \
     libgl1-mesa-dri \
     && rm -rf /var/lib/apt/lists/*
 
