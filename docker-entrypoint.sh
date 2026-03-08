@@ -114,6 +114,7 @@ Xorg ${DISPLAY} \
   +extension GLX \
   +extension RANDR \
   +extension RENDER \
+  +extension DPMS \
   -nolisten tcp \
   -novtswitch \
   -sharevts \
