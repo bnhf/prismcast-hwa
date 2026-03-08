@@ -140,7 +140,6 @@ Xorg ${DISPLAY} \
   +extension GLX \
   +extension RANDR \
   +extension RENDER \
-  +extension DPMS \
   -nolisten tcp \
   -novtswitch \
   -sharevts \
@@ -241,6 +240,7 @@ if [ -f "$LOGFILE" ]; then
   TAIL_PID=$!
 fi
 
+set +e
 wait $PRISMCAST_PID
 EXIT_CODE=$?
 
