@@ -16,6 +16,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     sway \
     xwayland \
     wlr-randr \
+    seatd \
     wayvnc \
     # noVNC (web-based VNC client for provider authentication)
     novnc \

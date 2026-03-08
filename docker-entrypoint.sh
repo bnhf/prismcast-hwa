@@ -114,6 +114,8 @@ rm -rf "${CHROME_DATA}/GPUCache" "${CHROME_DATA}/ShaderCache" \
 export WLR_BACKENDS=headless
 export WLR_LIBINPUT_NO_DEVICES=1
 export WLR_HEADLESS_OUTPUTS=1
+# Use libseat's builtin backend — no seatd daemon needed for headless.
+export LIBSEAT_BACKEND=builtin
 
 # Generate a minimal sway config (sway won't start without one).
 SWAY_CONFIG="${HOME}/.config/sway/config"
@@ -121,6 +123,9 @@ mkdir -p "$(dirname "$SWAY_CONFIG")"
 cat > "$SWAY_CONFIG" << SWAYCFG
 # Minimal headless sway config for PrismCast container.
 output HEADLESS-1 mode ${SCREEN_WIDTH}x${SCREEN_HEIGHT}
+# Accept virtual input devices from wayvnc.
+seat seat0 xcursor_theme default 24
+focus_on_window_activation focus
 SWAYCFG
 
 echo "Starting sway compositor (${SCREEN_WIDTH}x${SCREEN_HEIGHT})..."
