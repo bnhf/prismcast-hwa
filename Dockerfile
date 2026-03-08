@@ -1,41 +1,38 @@
 # syntax=docker/dockerfile:1
-FROM ubuntu:24.04
+FROM node:22-slim
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Node.js 22.x from nodesource.
-RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates gnupg \
-    && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
-    && apt-get install -y --no-install-recommends nodejs \
-    && rm -rf /var/lib/apt/lists/*
+# Enable non-free for Intel media driver (full codec support for Gen12+).
+RUN sed -i 's/Components: main/Components: main non-free non-free-firmware/' /etc/apt/sources.list.d/debian.sources 2>/dev/null || \
+    sed -i 's/bookworm main/bookworm main non-free non-free-firmware/' /etc/apt/sources.list 2>/dev/null || true
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
     wget \
-    # Xvfb virtual framebuffer
-    xvfb \
-    x11vnc \
-    x11-xkb-utils \
-    x11-xserver-utils \
-    xfonts-100dpi \
-    xfonts-75dpi \
-    xfonts-scalable \
-    xauth \
+    gnupg \
+    ca-certificates \
+    # Wayland compositor + VNC
+    cage \
+    wayvnc \
     # noVNC (web-based VNC client for provider authentication)
     novnc \
     # Chrome dependency libraries
-    libasound2t64 \
-    libatk1.0-0t64 \
-    libatk-bridge2.0-0t64 \
+    libasound2 \
+    libatk1.0-0 \
+    libatk-bridge2.0-0 \
+    libc6 \
     libcairo2 \
-    libcups2t64 \
+    libcups2 \
     libdbus-1-3 \
     libdrm2 \
     libexpat1 \
     libfontconfig1 \
     libgbm1 \
-    libgdk-pixbuf-2.0-0 \
-    libglib2.0-0t64 \
-    libgtk-3-0t64 \
+    libgcc1 \
+    libgdk-pixbuf2.0-0 \
+    libglib2.0-0 \
+    libgtk-3-0 \
     libnspr4 \
     libnss3 \
     libpango-1.0-0 \
@@ -65,23 +62,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-freefont-ttf \
     # DBus (Chrome's tabCapture API needs a session bus for media IPC)
     dbus \
-    dbus-x11 \
     # Utilities
     procps \
     # VAAPI hardware acceleration (video decode/encode via /dev/dri)
     vainfo \
     libva2 \
     libva-drm2 \
-    libva-x11-2 \
     intel-media-va-driver-non-free \
     mesa-va-drivers \
-    # Vulkan (Chrome ANGLE backend for GPU access)
-    mesa-vulkan-drivers \
-    libvulkan1 \
     # EGL / OpenGL
-    libegl1 \
+    libegl1-mesa \
     libgl1-mesa-dri \
-    libglx-mesa0 \
+    libgl1-mesa-glx \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Google Chrome.
@@ -94,19 +86,17 @@ RUN wget -q -O /tmp/google-chrome.deb https://dl.google.com/linux/direct/google-
 # Install PrismCast.
 RUN npm install -g prismcast
 
-
 # Chrome wrapper with VAAPI flags for GPU-accelerated rendering.
 COPY chrome-no-sandbox.sh /usr/local/bin/chrome-no-sandbox
 RUN chmod +x /usr/local/bin/chrome-no-sandbox
 
-# Entrypoint: starts Xvfb, x11vnc, noVNC, then PrismCast.
+# Entrypoint: starts cage (Wayland), wayvnc, noVNC, then PrismCast.
 COPY docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
 # VNC password directory.
 RUN mkdir -p /root/.vnc
 
-ENV DISPLAY=:99
 ENV CHROME_BIN=/usr/local/bin/chrome-no-sandbox
 ENV PRISMCAST_CONTAINER=1
 ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true

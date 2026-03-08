@@ -1,20 +1,16 @@
 #!/bin/bash
 # docker-entrypoint.sh — PrismCast HWA container.
-# Starts Xvfb, x11vnc, noVNC, then PrismCast.
+# Starts cage (Wayland compositor), wayvnc, noVNC, then PrismCast.
 
 set -e
 
 # ---------------------------------------------------------------------------
 # Display / VNC defaults
 # ---------------------------------------------------------------------------
-DISPLAY_NUM=${DISPLAY_NUM:-99}
 SCREEN_WIDTH=${SCREEN_WIDTH:-1920}
 SCREEN_HEIGHT=${SCREEN_HEIGHT:-1080}
-SCREEN_DEPTH=${SCREEN_DEPTH:-24}
 VNC_PORT=${VNC_PORT:-5900}
 NOVNC_PORT=${NOVNC_PORT:-6080}
-
-export DISPLAY=:${DISPLAY_NUM}
 
 # ---------------------------------------------------------------------------
 # VAAPI / GPU environment
@@ -56,9 +52,9 @@ fi
 DATA_DIR="${PRISMCAST_DATA_DIR:-/root/.prismcast}"
 LOGFILE="${PRISMCAST_LOG_FILE:-${DATA_DIR}/prismcast.log}"
 
-echo "Starting PrismCast HWA..."
+echo "Starting PrismCast HWA (Wayland)..."
 echo "  Node: $(node --version)"
-echo "  Display: ${DISPLAY} (${SCREEN_WIDTH}x${SCREEN_HEIGHT})"
+echo "  Screen: ${SCREEN_WIDTH}x${SCREEN_HEIGHT}"
 echo "  PrismCast Port: ${PORT:-5589}"
 echo "  noVNC Port: ${NOVNC_PORT}"
 echo "  GPU: ${DRINODE} (driver: ${LIBVA_DRIVER_NAME:-none})"
@@ -111,33 +107,53 @@ rm -rf "${CHROME_DATA}/GPUCache" "${CHROME_DATA}/ShaderCache" \
        "${CHROME_DATA}/GrShaderCache" "${CHROME_DATA}/Default/GPUCache" 2>/dev/null || true
 
 # ---------------------------------------------------------------------------
-# Start Xvfb
+# Start cage (Wayland kiosk compositor)
 # ---------------------------------------------------------------------------
-rm -f /tmp/.X${DISPLAY_NUM}-lock /tmp/.X11-unix/X${DISPLAY_NUM}
+# cage runs a single app fullscreen on a wlroots-based Wayland compositor.
+# With WLR_BACKENDS=headless it creates a virtual output (no physical display).
+# With a GPU, wlroots composites via EGL/DRM — frames stay in GPU memory.
+export WLR_BACKENDS=headless
+export WLR_LIBINPUT_NO_DEVICES=1
 
-Xvfb ${DISPLAY} -screen 0 ${SCREEN_WIDTH}x${SCREEN_HEIGHT}x${SCREEN_DEPTH} \
-  -ac -nolisten tcp &
-XVFB_PID=$!
-sleep 1
+# Set the virtual output resolution.
+export WLR_HEADLESS_OUTPUTS=1
 
-if ! kill -0 $XVFB_PID 2>/dev/null; then
-  echo "ERROR: Xvfb failed to start."
+echo "Starting cage compositor (${SCREEN_WIDTH}x${SCREEN_HEIGHT})..."
+# cage needs to run something — we run a sleep process as a placeholder.
+# PrismCast launches Chrome via Puppeteer, which connects to the Wayland display.
+cage -- sleep infinity &
+CAGE_PID=$!
+sleep 2
+
+if ! kill -0 $CAGE_PID 2>/dev/null; then
+  echo "ERROR: cage compositor failed to start."
   exit 1
 fi
 
-# ---------------------------------------------------------------------------
-# Start x11vnc + noVNC
-# ---------------------------------------------------------------------------
-if [ -n "$NOVNC_PASSWORD" ] && [ ! -f /root/.vnc/passwd ]; then
-  x11vnc -storepasswd "$NOVNC_PASSWORD" /root/.vnc/passwd
+# Find the Wayland socket that cage created.
+WAYLAND_SOCKET=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -name "wayland-*" ! -name "*.lock" -printf '%f\n' 2>/dev/null | head -1)
+if [ -z "$WAYLAND_SOCKET" ]; then
+  echo "ERROR: No Wayland socket found in $XDG_RUNTIME_DIR"
+  ls -la "$XDG_RUNTIME_DIR/" 2>&1
+  exit 1
 fi
+export WAYLAND_DISPLAY="$WAYLAND_SOCKET"
+echo "  Wayland display: ${WAYLAND_DISPLAY}"
 
-if [ -f /root/.vnc/passwd ]; then
-  x11vnc -display ${DISPLAY} -forever -shared -rfbauth /root/.vnc/passwd -rfbport ${VNC_PORT} -quiet &
-else
-  x11vnc -display ${DISPLAY} -forever -shared -nopw -rfbport ${VNC_PORT} -quiet &
-fi
+# ---------------------------------------------------------------------------
+# Start wayvnc + noVNC
+# ---------------------------------------------------------------------------
+echo "Starting wayvnc on port ${VNC_PORT}..."
+wayvnc --output=HEADLESS-1 0.0.0.0 ${VNC_PORT} &
+WAYVNC_PID=$!
 sleep 1
+
+if ! kill -0 $WAYVNC_PID 2>/dev/null; then
+  echo "WARNING: wayvnc failed to start, trying without --output flag..."
+  wayvnc 0.0.0.0 ${VNC_PORT} &
+  WAYVNC_PID=$!
+  sleep 1
+fi
 
 /usr/share/novnc/utils/novnc_proxy --vnc localhost:${VNC_PORT} --listen ${NOVNC_PORT} &
 sleep 1

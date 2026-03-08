@@ -1,6 +1,7 @@
 #!/bin/bash
 # Chrome wrapper — enables VAAPI hardware acceleration when a GPU is available,
 # falls back to safe software rendering when it isn't.
+# Runs Chrome as a Wayland client via cage compositor.
 
 BIN=/usr/bin/google-chrome-stable
 
@@ -71,6 +72,7 @@ exec ${BIN} \
   --password-store=basic \
   --simulate-outdated-no-au='Tue, 31 Dec 2099 23:59:59 GMT' \
   --test-type \
+  --ozone-platform=wayland \
   --disable-background-timer-throttling \
   --disable-backgrounding-occluded-windows \
   --disable-renderer-backgrounding \
