@@ -9,7 +9,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     wget \
     gnupg \
     ca-certificates \
-    # X11 / virtual display
+    # X11 / virtual display (Xorg + dummy driver for DRI3 GPU access)
+    xserver-xorg-core \
+    xserver-xorg-video-dummy \
     xvfb \
     x11vnc \
     x11-xkb-utils \
@@ -96,11 +98,14 @@ RUN wget -q -O /tmp/google-chrome.deb https://dl.google.com/linux/direct/google-
 # Install PrismCast.
 RUN npm install -g prismcast
 
+# Xorg config for headless GPU access (dummy driver + DRI3).
+COPY xorg.conf /etc/X11/xorg.conf
+
 # Chrome wrapper with VAAPI + Vulkan flags for hardware acceleration.
 COPY chrome-no-sandbox.sh /usr/local/bin/chrome-no-sandbox
 RUN chmod +x /usr/local/bin/chrome-no-sandbox
 
-# Entrypoint: starts Xvfb, x11vnc, noVNC, then PrismCast.
+# Entrypoint: starts Xorg, x11vnc, noVNC, then PrismCast.
 COPY docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 

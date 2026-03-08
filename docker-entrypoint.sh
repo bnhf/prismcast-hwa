@@ -79,32 +79,44 @@ trap cleanup SIGTERM SIGINT
 CHROME_DATA="${PRISMCAST_CHROME_DATA_DIR:-/root/.prismcast/chromedata}"
 CHROME_STATE="${CHROME_DATA}/Local State"
 if [ -f "$CHROME_STATE" ]; then
-  # Remove GPU-related keys that block GPU access after crashes.
-  sed -i '/"gpu_mode_disabled"/d' "$CHROME_STATE" 2>/dev/null || true
-  sed -i '/"hardware_acceleration_mode_previous"/d' "$CHROME_STATE" 2>/dev/null || true
-  sed -i '/"gpu_compositing_disabled"/d' "$CHROME_STATE" 2>/dev/null || true
+  # Remove the entire hardware_acceleration section that persists crash state.
+  # sed on individual keys is fragile; nuke the whole file if it contains crash state.
+  if grep -q '"gpu_mode_disabled"\|"hardware_acceleration_mode"\|"gpu_compositing_disabled"' "$CHROME_STATE" 2>/dev/null; then
+    echo "  Clearing Chrome GPU crash state from Local State..."
+    rm -f "$CHROME_STATE"
+  fi
 fi
-# Also remove the GPU cache which can persist stale blacklist decisions.
+# Remove GPU cache, shader cache, and any persisted GPU info.
 rm -rf "${CHROME_DATA}/GPUCache" 2>/dev/null || true
 rm -rf "${CHROME_DATA}/ShaderCache" 2>/dev/null || true
+rm -rf "${CHROME_DATA}/GrShaderCache" 2>/dev/null || true
+rm -rf "${CHROME_DATA}/Default/GPUCache" 2>/dev/null || true
 
 # ---------------------------------------------------------------------------
-# Start Xvfb (virtual framebuffer for window management)
-# Chrome uses Vulkan via ANGLE for GPU access — goes directly to /dev/dri,
-# does not need EGL or GLX from the X server.
+# Start Xorg with dummy driver (provides DRI3 for GPU/VAAPI access).
+# Unlike Xvfb (pure software), Xorg+dummy loads DRI3/GLX modules so
+# Chrome can reach /dev/dri render nodes for hardware acceleration.
 # ---------------------------------------------------------------------------
 rm -f /tmp/.X${DISPLAY_NUM}-lock /tmp/.X11-unix/X${DISPLAY_NUM}
 
-echo "Starting Xvfb..."
-Xvfb ${DISPLAY} -screen 0 ${SCREEN_WIDTH}x${SCREEN_HEIGHT}x${SCREEN_DEPTH} &
-XVFB_PID=$!
+echo "Starting Xorg (dummy driver)..."
+Xorg ${DISPLAY} -config /etc/X11/xorg.conf -noreset +extension GLX +extension RANDR +extension RENDER &
+XORG_PID=$!
 sleep 2
 
-if ! kill -0 $XVFB_PID 2>/dev/null; then
-  echo "ERROR: Xvfb failed to start."
-  exit 1
+if ! kill -0 $XORG_PID 2>/dev/null; then
+  echo "WARNING: Xorg failed to start, falling back to Xvfb..."
+  Xvfb ${DISPLAY} -screen 0 ${SCREEN_WIDTH}x${SCREEN_HEIGHT}x${SCREEN_DEPTH} &
+  XORG_PID=$!
+  sleep 2
+  if ! kill -0 $XORG_PID 2>/dev/null; then
+    echo "ERROR: Both Xorg and Xvfb failed to start."
+    exit 1
+  fi
+  echo "Xvfb started (GPU acceleration unavailable)."
+else
+  echo "Xorg started successfully."
 fi
-echo "Xvfb started successfully."
 
 # ---------------------------------------------------------------------------
 # Start x11vnc

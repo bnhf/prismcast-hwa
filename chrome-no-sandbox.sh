@@ -1,6 +1,6 @@
 #!/bin/bash
-# Chrome wrapper with VAAPI hardware acceleration via Vulkan/ANGLE.
-# Vulkan accesses /dev/dri directly — no X11 EGL needed.
+# Chrome wrapper with VAAPI hardware acceleration.
+# Uses EGL (Mesa) for GPU context and VAAPI for video encode/decode.
 
 BIN=/usr/bin/google-chrome-stable
 
@@ -33,11 +33,11 @@ exec ${BIN} \
   --ignore-gpu-blocklist \
   --enable-gpu-rasterization \
   --enable-zero-copy \
-  --use-gl=angle \
-  --use-angle=vulkan \
+  --use-gl=egl \
   --enable-accelerated-video-decode \
   --disable-gpu-vsync \
   --disable-frame-rate-limit \
+  --in-process-gpu \
   --enable-features="${ENABLE_FEATURES}" \
   --disable-features="${DISABLE_FEATURES}" \
   "$@"
