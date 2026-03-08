@@ -65,6 +65,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-freefont-ttf \
     # DBus (Chrome's tabCapture API needs a session bus for media IPC)
     dbus \
+    dbus-x11 \
     # Utilities
     procps \
     # VAAPI hardware acceleration (video decode/encode via /dev/dri)
@@ -101,6 +102,10 @@ RUN chmod +x /usr/local/bin/chrome-no-sandbox
 # Entrypoint: starts sway (Wayland), wayvnc, noVNC, then PrismCast.
 COPY docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+
+# DBus system bus prerequisites (must happen as root before USER switch).
+RUN dbus-uuidgen > /etc/machine-id 2>/dev/null || true \
+    && mkdir -p /run/dbus
 
 # Data directories owned by prismcast user.
 RUN mkdir -p /home/prismcast/.prismcast /home/prismcast/.vnc \

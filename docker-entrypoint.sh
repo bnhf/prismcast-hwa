@@ -85,11 +85,9 @@ trap cleanup SIGTERM SIGINT
 # ---------------------------------------------------------------------------
 # DBus session bus (Chrome tabCapture needs it for media IPC)
 # ---------------------------------------------------------------------------
-if command -v dbus-daemon &>/dev/null; then
-  # Use dbus-run-session if available (doesn't need dbus-x11).
-  # Otherwise start a session bus manually.
-  export DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR}/bus"
-  dbus-daemon --session --address="$DBUS_SESSION_BUS_ADDRESS" --fork 2>/dev/null || true
+if command -v dbus-launch &>/dev/null; then
+  eval "$(dbus-launch --sh-syntax)" 2>/dev/null || true
+  export DBUS_SESSION_BUS_ADDRESS
 fi
 
 # ---------------------------------------------------------------------------
