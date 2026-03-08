@@ -319,6 +319,8 @@ echo "--- Last 20 lines of PrismCast log ---"
 [ -f "$LOGFILE" ] && tail -20 "$LOGFILE" || echo "(no log file found)"
 echo "--- Chrome crash dumps ---"
 find "${CHROME_DATA}" -name "*.dmp" -o -name "crash*" 2>/dev/null | head -5 || true
+echo "--- Chrome debug log (last 100 lines) ---"
+[ -f /tmp/chrome-debug.log ] && tail -100 /tmp/chrome-debug.log || echo "(no chrome debug log)"
 echo "--------------------------------------"
 
 if [ -n "$TAIL_PID" ]; then

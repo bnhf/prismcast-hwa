@@ -22,6 +22,8 @@ ENABLE_FEATURES="${ENABLE_FEATURES},UseSkiaRenderer"
 
 DISABLE_FEATURES="UseChromeOSDirectVideoDecoder"
 
+CHROME_LOG="/tmp/chrome-debug.log"
+echo "[chrome-wrapper] Launching Chrome at $(date -Iseconds)" >> "$CHROME_LOG"
 exec ${BIN} \
   --enable-logging=stderr \
   --v=1 \
@@ -43,4 +45,4 @@ exec ${BIN} \
   --disable-gpu-process-crash-limit \
   --enable-features="${ENABLE_FEATURES}" \
   --disable-features="${DISABLE_FEATURES}" \
-  "$@"
+  "$@" 2>> "$CHROME_LOG"
