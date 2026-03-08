@@ -48,7 +48,11 @@ if [ -z "${LIBVA_DRIVER_NAME}" ] && [ -e "${DRINODE}" ]; then
   done
   unset _drv
 fi
-export LIBVA_DRIVER_NAME
+# Only export if a driver was actually detected. Exporting an empty string
+# overrides libva's built-in auto-detection and causes vaInitialize to fail.
+if [ -n "${LIBVA_DRIVER_NAME}" ]; then
+  export LIBVA_DRIVER_NAME
+fi
 
 # ---------------------------------------------------------------------------
 # PrismCast directories
