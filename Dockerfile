@@ -50,9 +50,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Install PrismCast.
 RUN npm install -g prismcast
 
-# Patch PrismCast to use user-configured frame rate instead of hardcoded 60.
-RUN find /usr/local/lib/node_modules/prismcast -name "setup.js" -exec \
-    sed -i 's|maxFrameRate: 60|maxFrameRate: CONFIG.streaming.frameRate|g' {} \;
 
 # Non-root user — weston refuses to run as root.
 RUN getent group input >/dev/null || groupadd -r input \
