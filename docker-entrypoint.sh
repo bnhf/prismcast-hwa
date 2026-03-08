@@ -89,16 +89,29 @@ else
   echo "  vainfo not found"
 fi
 
-# Verify FFmpeg VAAPI encoding support.
+# Verify FFmpeg VAAPI encoding actually works (not just listed).
 if command -v ffmpeg &>/dev/null; then
-  if ffmpeg -hide_banner -encoders 2>/dev/null | grep -q h264_vaapi; then
-    echo "  FFmpeg VAAPI H.264 encoder: available"
-  else
-    echo "  FFmpeg VAAPI H.264 encoder: NOT available (software encode fallback)"
-  fi
   FFMPEG_WRAPPER="/root/channels-dvr/latest/ffmpeg"
+  if [ -e "${DRINODE}" ] && ffmpeg -hide_banner -loglevel error \
+       -init_hw_device vaapi=vaapi0:"${DRINODE}" \
+       -f lavfi -i "nullsrc=s=64x64:d=0.04:r=25" \
+       -filter_hw_device vaapi0 \
+       -vf 'format=nv12,hwupload' \
+       -c:v h264_vaapi -frames:v 1 \
+       -f null - 2>/dev/null; then
+    echo "  FFmpeg VAAPI H.264 encode test: PASSED"
+  else
+    echo "  FFmpeg VAAPI H.264 encode test: FAILED (will fall back to libx264 software)"
+    ffmpeg -hide_banner -loglevel error \
+       -init_hw_device vaapi=vaapi0:"${DRINODE}" \
+       -f lavfi -i "nullsrc=s=64x64:d=0.04:r=25" \
+       -filter_hw_device vaapi0 \
+       -vf 'format=nv12,hwupload' \
+       -c:v h264_vaapi -frames:v 1 \
+       -f null - 2>&1 | sed 's/^/    /' || true
+  fi
   if [ -x "$FFMPEG_WRAPPER" ]; then
-    echo "  FFmpeg VAAPI wrapper: installed (PrismCast will use hardware encoding)"
+    echo "  FFmpeg wrapper: installed at $FFMPEG_WRAPPER"
   fi
 fi
 echo ""

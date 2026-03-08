@@ -27,11 +27,19 @@ GOP_SIZE=$(( FRAME_RATE * HLS_SEGMENT_DURATION ))
 
 # ── Choose encoder ───────────────────────────────────────────────────────
 pick_encoder() {
-  # Prefer VAAPI hardware encoding if GPU is available.
-  if [ -e "$VAAPI_DEVICE" ] && \
-     "$REAL_FFMPEG" -hide_banner -encoders 2>/dev/null | grep -q h264_vaapi; then
-    echo "vaapi"
-    return
+  # Prefer VAAPI hardware encoding — actually test that it works, not just
+  # that the encoder name appears in -encoders output.
+  if [ -e "$VAAPI_DEVICE" ]; then
+    if "$REAL_FFMPEG" -hide_banner -loglevel error \
+         -init_hw_device vaapi=vaapi0:"$VAAPI_DEVICE" \
+         -f lavfi -i "nullsrc=s=64x64:d=0.04:r=25" \
+         -filter_hw_device vaapi0 \
+         -vf 'format=nv12,hwupload' \
+         -c:v h264_vaapi -frames:v 1 \
+         -f null - 2>/dev/null; then
+      echo "vaapi"
+      return
+    fi
   fi
 
   # Fall back to libx264 software encoding.
@@ -50,7 +58,7 @@ pick_encoder() {
 if [[ "$*" == *"-c:v"*"copy"* ]]; then
 
   ENCODER=$(pick_encoder)
-  echo "[ffmpeg-wrapper] Using encoder: $ENCODER (bitrate=${VIDEO_BITRATE}, gop=${GOP_SIZE})" >&2
+  echo "[ffmpeg-wrapper] encoder=$ENCODER bitrate=${VIDEO_BITRATE} gop=${GOP_SIZE} device=${VAAPI_DEVICE}" >&2
 
   ARGS=("$@")
   NEW_ARGS=()
@@ -60,7 +68,8 @@ if [[ "$*" == *"-c:v"*"copy"* ]]; then
     case "${ARGS[$i]}" in
       -i)
         if [ "$ENCODER" = "vaapi" ]; then
-          NEW_ARGS+=("-vaapi_device" "$VAAPI_DEVICE")
+          # Explicit hw device init — more reliable than -vaapi_device shorthand.
+          NEW_ARGS+=("-init_hw_device" "vaapi=vaapi0:${VAAPI_DEVICE}")
         fi
         NEW_ARGS+=("-i")
         ;;
@@ -70,6 +79,7 @@ if [[ "$*" == *"-c:v"*"copy"* ]]; then
 
         case "$ENCODER" in
           vaapi)
+            NEW_ARGS+=("-filter_hw_device" "vaapi0")
             NEW_ARGS+=("-vf"      "format=nv12,hwupload")
             NEW_ARGS+=("-c:v"     "h264_vaapi")
             NEW_ARGS+=("-b:v"     "$VIDEO_BITRATE")
