@@ -95,6 +95,10 @@ RUN getent group input >/dev/null || groupadd -r input \
     && groupadd -r prismcast \
     && useradd -r -g prismcast -G video,input -m -s /bin/bash prismcast
 
+# Ensure Widevine CDM is accessible by non-root user (needed for DRM content).
+# The CDM .so needs both read and execute; manifest.json needs read.
+RUN chmod -R a+rX /opt/google/chrome/WidevineCdm 2>/dev/null || true
+
 # Chrome wrapper with VAAPI flags for GPU-accelerated rendering.
 COPY chrome-no-sandbox.sh /usr/local/bin/chrome-no-sandbox
 RUN chmod +x /usr/local/bin/chrome-no-sandbox
