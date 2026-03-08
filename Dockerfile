@@ -15,6 +15,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     # Wayland compositor + VNC
     cage \
     xwayland \
+    wlr-randr \
     wayvnc \
     # noVNC (web-based VNC client for provider authentication)
     novnc \

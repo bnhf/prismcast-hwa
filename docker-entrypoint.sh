@@ -137,17 +137,25 @@ fi
 export WAYLAND_DISPLAY="$WAYLAND_SOCKET"
 echo "  Wayland display: ${WAYLAND_DISPLAY}"
 
+# Set the headless output to the desired resolution.
+if command -v wlr-randr &>/dev/null; then
+  wlr-randr --output HEADLESS-1 --custom-mode "${SCREEN_WIDTH}x${SCREEN_HEIGHT}" 2>/dev/null || \
+    wlr-randr --output HEADLESS-1 --mode "${SCREEN_WIDTH}x${SCREEN_HEIGHT}" 2>/dev/null || true
+  echo "  Resolution set: $(wlr-randr 2>/dev/null | grep -oP '\d+x\d+' | head -1)"
+fi
+
 # ---------------------------------------------------------------------------
 # Start wayvnc + noVNC
 # ---------------------------------------------------------------------------
 echo "Starting wayvnc on port ${VNC_PORT}..."
-wayvnc --output=HEADLESS-1 0.0.0.0 ${VNC_PORT} &
+# cage doesn't support virtual-pointer protocol, so --disable-input is needed.
+wayvnc --disable-input --output=HEADLESS-1 0.0.0.0 ${VNC_PORT} &
 WAYVNC_PID=$!
 sleep 1
 
 if ! kill -0 $WAYVNC_PID 2>/dev/null; then
   echo "WARNING: wayvnc failed to start, trying without --output flag..."
-  wayvnc 0.0.0.0 ${VNC_PORT} &
+  wayvnc --disable-input 0.0.0.0 ${VNC_PORT} &
   WAYVNC_PID=$!
   sleep 1
 fi
