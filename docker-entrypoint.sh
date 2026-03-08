@@ -1,6 +1,6 @@
 #!/bin/bash
 # docker-entrypoint.sh — PrismCast HWA container.
-# Starts sway (Wayland compositor), wayvnc, noVNC, then PrismCast.
+# Starts weston (Wayland compositor with VNC), noVNC, then PrismCast.
 
 set -e
 
@@ -9,6 +9,7 @@ set -e
 # ---------------------------------------------------------------------------
 SCREEN_WIDTH=${SCREEN_WIDTH:-1920}
 SCREEN_HEIGHT=${SCREEN_HEIGHT:-1080}
+REFRESH_RATE=${REFRESH_RATE:-60}
 VNC_PORT=${VNC_PORT:-5900}
 NOVNC_PORT=${NOVNC_PORT:-6080}
 
@@ -104,39 +105,42 @@ rm -rf "${CHROME_DATA}/GPUCache" "${CHROME_DATA}/ShaderCache" \
        "${CHROME_DATA}/GrShaderCache" "${CHROME_DATA}/Default/GPUCache" 2>/dev/null || true
 
 # ---------------------------------------------------------------------------
-# Start sway (Wayland compositor)
+# Start weston (Wayland compositor with built-in VNC)
 # ---------------------------------------------------------------------------
-export WLR_BACKENDS=headless
-export WLR_LIBINPUT_NO_DEVICES=1
-export WLR_HEADLESS_OUTPUTS=1
-export LIBSEAT_BACKEND=builtin
+WESTON_CONFIG="${HOME}/.config/weston.ini"
+mkdir -p "$(dirname "$WESTON_CONFIG")"
+cat > "$WESTON_CONFIG" << WESTONCFG
+[core]
+backend=vnc
+xwayland=false
 
-# Generate sway config. The key fix: "mode --custom" tells sway to CREATE
-# a custom mode via wlr_output_state_set_custom_mode() instead of trying to
-# find an existing mode on the headless output (which has none, causing the
-# "Failed to commit output" error).
-SWAY_CONFIG="${HOME}/.config/sway/config"
-mkdir -p "$(dirname "$SWAY_CONFIG")"
-cat > "$SWAY_CONFIG" << SWAYCFG
-default_border none
-default_floating_border none
-seat seat0 xcursor_theme default 24
-focus_on_window_activation focus
-output * mode --custom ${SCREEN_WIDTH}x${SCREEN_HEIGHT}@60.000Hz
-output * enable
-SWAYCFG
+[vnc]
+port=${VNC_PORT}
+refresh-rate=${REFRESH_RATE}
 
-echo "Starting sway compositor (${SCREEN_WIDTH}x${SCREEN_HEIGHT})..."
-sway --unsupported-gpu &
-SWAY_PID=$!
+[output]
+name=vnc-1
+mode=${SCREEN_WIDTH}x${SCREEN_HEIGHT}
+
+[shell]
+panel-position=none
+locking=false
+
+[keyboard]
+numlock-on=true
+WESTONCFG
+
+echo "Starting weston compositor (${SCREEN_WIDTH}x${SCREEN_HEIGHT}@${REFRESH_RATE}Hz, VNC on port ${VNC_PORT})..."
+weston --config="$WESTON_CONFIG" &
+WESTON_PID=$!
 sleep 2
 
-if ! kill -0 $SWAY_PID 2>/dev/null; then
-  echo "ERROR: sway compositor failed to start."
+if ! kill -0 $WESTON_PID 2>/dev/null; then
+  echo "ERROR: weston compositor failed to start."
   exit 1
 fi
 
-# Find the Wayland socket that sway created.
+# Find the Wayland socket that weston created.
 WAYLAND_SOCKET=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -name "wayland-*" ! -name "*.lock" -printf '%f\n' 2>/dev/null | head -1)
 if [ -z "$WAYLAND_SOCKET" ]; then
   echo "ERROR: No Wayland socket found in $XDG_RUNTIME_DIR"
@@ -145,24 +149,7 @@ if [ -z "$WAYLAND_SOCKET" ]; then
 fi
 export WAYLAND_DISPLAY="$WAYLAND_SOCKET"
 echo "  Wayland display: ${WAYLAND_DISPLAY}"
-
-# Verify resolution.
-echo "  Resolution: $(wlr-randr 2>/dev/null | grep -oP '\d+x\d+ px' | head -1 || echo 'unknown')"
-
-# ---------------------------------------------------------------------------
-# Start wayvnc + noVNC
-# ---------------------------------------------------------------------------
-echo "Starting wayvnc on port ${VNC_PORT}..."
-wayvnc --output=HEADLESS-1 0.0.0.0 ${VNC_PORT} &
-WAYVNC_PID=$!
-sleep 1
-
-if ! kill -0 $WAYVNC_PID 2>/dev/null; then
-  echo "WARNING: wayvnc failed, trying without --output..."
-  wayvnc 0.0.0.0 ${VNC_PORT} &
-  WAYVNC_PID=$!
-  sleep 1
-fi
+echo "  Resolution: ${SCREEN_WIDTH}x${SCREEN_HEIGHT}@${REFRESH_RATE}Hz"
 
 /usr/share/novnc/utils/novnc_proxy --vnc localhost:${VNC_PORT} --listen ${NOVNC_PORT} &
 sleep 1

@@ -1,40 +1,39 @@
 # syntax=docker/dockerfile:1
-FROM node:22-slim
+FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Enable non-free for Intel media driver (full codec support for Gen12+).
-RUN sed -i 's/Components: main/Components: main non-free non-free-firmware/' /etc/apt/sources.list.d/debian.sources 2>/dev/null || \
-    sed -i 's/bookworm main/bookworm main non-free non-free-firmware/' /etc/apt/sources.list 2>/dev/null || true
+# Install Node.js 22.
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
+    && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
+    && apt-get install -y --no-install-recommends nodejs \
+    && rm -rf /var/lib/apt/lists/*
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     wget \
     gnupg \
     ca-certificates \
-    # Wayland compositor + VNC
-    sway \
-    seatd \
-    wlr-randr \
-    wayvnc \
+    # Wayland compositor (weston 13 has built-in VNC backend)
+    weston \
     # noVNC (web-based VNC client for provider authentication)
     novnc \
     # Chrome dependency libraries
-    libasound2 \
-    libatk1.0-0 \
-    libatk-bridge2.0-0 \
+    libasound2t64 \
+    libatk1.0-0t64 \
+    libatk-bridge2.0-0t64 \
     libc6 \
     libcairo2 \
-    libcups2 \
+    libcups2t64 \
     libdbus-1-3 \
     libdrm2 \
     libexpat1 \
     libfontconfig1 \
     libgbm1 \
-    libgcc1 \
-    libgdk-pixbuf2.0-0 \
-    libglib2.0-0 \
-    libgtk-3-0 \
+    libgcc-s1 \
+    libgdk-pixbuf-2.0-0 \
+    libglib2.0-0t64 \
+    libgtk-3-0t64 \
     libnspr4 \
     libnss3 \
     libpango-1.0-0 \
@@ -71,12 +70,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     vainfo \
     libva2 \
     libva-drm2 \
-    intel-media-va-driver-non-free \
+    intel-media-va-driver \
     mesa-va-drivers \
     # EGL / OpenGL
     libegl1-mesa \
     libgl1-mesa-dri \
-    libgl1-mesa-glx \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Google Chrome.
@@ -89,20 +87,19 @@ RUN wget -q -O /tmp/google-chrome.deb https://dl.google.com/linux/direct/google-
 # Install PrismCast.
 RUN npm install -g prismcast
 
-# Non-root user — sway refuses to run as root.
+# Non-root user — weston refuses to run as root.
 RUN getent group input >/dev/null || groupadd -r input \
     && groupadd -r prismcast \
     && useradd -r -g prismcast -G video,input -m -s /bin/bash prismcast
 
 # Ensure Widevine CDM is accessible by non-root user (needed for DRM content).
-# The CDM .so needs both read and execute; manifest.json needs read.
 RUN chmod -R a+rX /opt/google/chrome/WidevineCdm 2>/dev/null || true
 
 # Chrome wrapper with VAAPI flags for GPU-accelerated rendering.
 COPY chrome-no-sandbox.sh /usr/local/bin/chrome-no-sandbox
 RUN chmod +x /usr/local/bin/chrome-no-sandbox
 
-# Entrypoint: starts sway (Wayland), wayvnc, noVNC, then PrismCast.
+# Entrypoint: starts weston (Wayland + VNC), noVNC, then PrismCast.
 COPY docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
