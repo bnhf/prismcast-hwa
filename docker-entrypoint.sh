@@ -119,7 +119,7 @@ port=${VNC_PORT}
 refresh-rate=${REFRESH_RATE}
 
 [output]
-name=vnc-1
+name=vnc
 mode=${SCREEN_WIDTH}x${SCREEN_HEIGHT}
 
 [shell]
@@ -130,8 +130,19 @@ locking=false
 numlock-on=true
 WESTONCFG
 
+# Generate self-signed TLS cert for weston VNC (VeNCrypt TLSNone — no password).
+VNC_TLS_DIR="${HOME}/.vnc/tls"
+mkdir -p "$VNC_TLS_DIR"
+if [ ! -f "$VNC_TLS_DIR/cert.pem" ] || [ ! -f "$VNC_TLS_DIR/key.pem" ]; then
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
+    -days 3650 -nodes -batch -subj "/CN=prismcast" \
+    -keyout "$VNC_TLS_DIR/key.pem" -out "$VNC_TLS_DIR/cert.pem" 2>/dev/null
+fi
+
 echo "Starting weston compositor (${SCREEN_WIDTH}x${SCREEN_HEIGHT}@${REFRESH_RATE}Hz, VNC on port ${VNC_PORT})..."
-weston --config="$WESTON_CONFIG" --disable-transport-layer-security &
+weston --config="$WESTON_CONFIG" \
+  --vnc-tls-cert="$VNC_TLS_DIR/cert.pem" \
+  --vnc-tls-key="$VNC_TLS_DIR/key.pem" &
 WESTON_PID=$!
 sleep 2
 
@@ -151,7 +162,7 @@ export WAYLAND_DISPLAY="$WAYLAND_SOCKET"
 echo "  Wayland display: ${WAYLAND_DISPLAY}"
 echo "  Resolution: ${SCREEN_WIDTH}x${SCREEN_HEIGHT}@${REFRESH_RATE}Hz"
 
-/usr/share/novnc/utils/novnc_proxy --vnc localhost:${VNC_PORT} --listen ${NOVNC_PORT} &
+/usr/share/novnc/utils/novnc_proxy --vnc localhost:${VNC_PORT} --listen ${NOVNC_PORT} --ssl-target &
 sleep 1
 
 echo "noVNC: http://localhost:${NOVNC_PORT}/vnc.html"
