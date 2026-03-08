@@ -114,10 +114,10 @@ export WLR_LIBINPUT_NO_DEVICES=1
 export WLR_HEADLESS_OUTPUTS=1
 # Use libseat's builtin backend — no seatd daemon needed for headless.
 export LIBSEAT_BACKEND=builtin
-# Use software rendering for the compositor itself. Chrome still gets direct
-# GPU access for its own rendering and VAAPI encoding — the compositor just
-# needs to composite one fullscreen window, which pixman handles fine.
-export WLR_RENDERER=pixman
+# Use the Vulkan renderer for the compositor — the Intel GPU supports Vulkan
+# natively, and unlike GLES2 (needs EGL display) or pixman (shm allocation
+# fails on bookworm), the Vulkan renderer handles headless output properly.
+export WLR_RENDERER=vulkan
 
 # Generate a minimal sway config (sway won't start without one).
 SWAY_CONFIG="${HOME}/.config/sway/config"
