@@ -95,8 +95,8 @@ RUN wget -q -O /tmp/google-chrome.deb https://dl.google.com/linux/direct/google-
 RUN npm install -g prismcast
 
 # Patch PrismCast to use user-configured frame rate instead of hardcoded 60.
-RUN find /usr/local/lib/node_modules/prismcast -name "setup.js" -exec \
-    sed -i 's|maxFrameRate: 60|maxFrameRate: CONFIG.streaming.frameRate|g' {} \;
+RUN find /usr/local/lib/node_modules/prismcast -name "setup.js" \
+    -exec sed -i 's|maxFrameRate: 60|maxFrameRate: CONFIG.streaming.frameRate|g' {} +
 
 # Chrome wrapper with VAAPI flags for GPU-accelerated rendering.
 COPY chrome-no-sandbox.sh /usr/local/bin/chrome-no-sandbox
