@@ -73,6 +73,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-thai-tlwg \
     fonts-kacst \
     fonts-freefont-ttf \
+    # DBus (Chrome's tabCapture API needs a session bus for media IPC)
+    dbus \
+    dbus-x11 \
     # Utilities
     procps \
     # VAAPI hardware acceleration (video decode/encode via /dev/dri)

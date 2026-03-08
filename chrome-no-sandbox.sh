@@ -1,6 +1,6 @@
 #!/bin/bash
 # Chrome wrapper with VAAPI hardware acceleration.
-# Uses EGL (Mesa) for GPU context and VAAPI for video encode/decode.
+# Uses ANGLE/Vulkan for GPU context and VAAPI for video encode/decode.
 
 BIN=/usr/bin/google-chrome-stable
 
@@ -14,6 +14,9 @@ ENABLE_FEATURES="VaapiVideoDecoder"
 ENABLE_FEATURES="${ENABLE_FEATURES},VaapiVideoEncoder"
 ENABLE_FEATURES="${ENABLE_FEATURES},VaapiVideoDecodeLinuxGL"
 ENABLE_FEATURES="${ENABLE_FEATURES},VaapiIgnoreDriverChecks"
+ENABLE_FEATURES="${ENABLE_FEATURES},Vulkan"
+ENABLE_FEATURES="${ENABLE_FEATURES},DefaultANGLEVulkan"
+ENABLE_FEATURES="${ENABLE_FEATURES},VulkanFromANGLE"
 ENABLE_FEATURES="${ENABLE_FEATURES},CanvasOopRasterization"
 ENABLE_FEATURES="${ENABLE_FEATURES},UseSkiaRenderer"
 
@@ -30,7 +33,8 @@ exec ${BIN} \
   --ignore-gpu-blocklist \
   --enable-gpu-rasterization \
   --enable-zero-copy \
-  --use-gl=egl \
+  --use-gl=angle \
+  --use-angle=vulkan \
   --enable-accelerated-video-decode \
   --disable-gpu-vsync \
   --disable-frame-rate-limit \

@@ -98,6 +98,19 @@ cleanup() {
 trap cleanup SIGTERM SIGINT
 
 # ---------------------------------------------------------------------------
+# DBus session bus. Chrome's tabCapture API requires a running session bus
+# for media pipeline IPC. Without it, chrome.tabCapture.capture() hangs.
+# ---------------------------------------------------------------------------
+if command -v dbus-uuidgen &>/dev/null; then
+  dbus-uuidgen > /etc/machine-id 2>/dev/null || true
+  mkdir -p /run/dbus
+  dbus-daemon --system --fork 2>/dev/null || true
+  eval "$(dbus-launch --sh-syntax)" 2>/dev/null || true
+  export DBUS_SESSION_BUS_ADDRESS
+  echo "  DBus session: ${DBUS_SESSION_BUS_ADDRESS:-not available}"
+fi
+
+# ---------------------------------------------------------------------------
 # Reset Chrome GPU crash state from previous runs.
 # Chrome persists "GPU access is disabled due to frequent crashes" across
 # restarts. We nuke the entire GPU state so Chrome re-probes the GPU fresh.
