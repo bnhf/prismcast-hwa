@@ -110,17 +110,14 @@ rm -rf "${CHROME_DATA}/GPUCache" "${CHROME_DATA}/ShaderCache" \
 SWAY_CONFIG="${HOME}/.config/sway/config"
 mkdir -p "$(dirname "$SWAY_CONFIG")"
 cat > "$SWAY_CONFIG" << SWAYCFG
-# Headless output at configured resolution.
-output HEADLESS-1 resolution ${SCREEN_WIDTH}x${SCREEN_HEIGHT}@${REFRESH_RATE}Hz
+# Headless output at configured resolution (use * to match any output name).
+output * resolution ${SCREEN_WIDTH}x${SCREEN_HEIGHT}@${REFRESH_RATE}Hz
 
 # No title bars, no borders.
 default_border none
 default_floating_border none
 titlebar_border_thickness 0
 titlebar_padding 0
-
-# No idle/lock.
-exec swayidle -w
 SWAYCFG
 
 export WLR_BACKENDS=headless
@@ -150,7 +147,7 @@ echo "  Wayland display: ${WAYLAND_DISPLAY}"
 # Start wayvnc (passwordless VNC server for sway)
 # ---------------------------------------------------------------------------
 echo "Starting wayvnc on port ${VNC_PORT} (no auth)..."
-wayvnc --output=HEADLESS-1 --render-cursor 0.0.0.0 ${VNC_PORT} &
+wayvnc --render-cursor 0.0.0.0 ${VNC_PORT} &
 sleep 1
 
 # ---------------------------------------------------------------------------

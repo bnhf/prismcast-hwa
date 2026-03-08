@@ -1,8 +1,8 @@
 #!/bin/bash
-BIN=/usr/bin/chromium-browser
+BIN=/usr/bin/google-chrome-stable
 # Cleanup
-if pgrep chromium > /dev/null;then
-  rm -f $HOME/.config/chromium/Singleton*
+if pgrep chrome > /dev/null;then
+  rm -f $HOME/.config/google-chrome/Singleton*
 fi
 exec ${BIN} \
   --no-first-run \
@@ -13,4 +13,5 @@ exec ${BIN} \
   --test-type \
   --user-data-dir \
   --ozone-platform=wayland \
+  --enable-unsafe-extension-debugging \
    "$@"
