@@ -48,7 +48,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install PrismCast.
-RUN npm install -g prismcast
+RUN npm i -g npm && npm i -g prismcast
 
 
 # Non-root user — weston refuses to run as root.
