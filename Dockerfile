@@ -3,6 +3,10 @@ FROM node:22-slim
 
 ENV DEBIAN_FRONTEND=noninteractive
 
+# Enable non-free for Intel media driver (full codec support for Gen12+).
+RUN sed -i 's/Components: main/Components: main non-free non-free-firmware/' /etc/apt/sources.list.d/debian.sources 2>/dev/null || \
+    sed -i 's/bookworm main/bookworm main non-free non-free-firmware/' /etc/apt/sources.list 2>/dev/null || true
+
 # Install system dependencies: X11, VNC, noVNC, Chrome prereqs, VAAPI, Vulkan.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
@@ -75,7 +79,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libva2 \
     libva-drm2 \
     libva-x11-2 \
-    intel-media-va-driver \
+    intel-media-va-driver-non-free \
     mesa-va-drivers \
     # Vulkan (ANGLE uses Vulkan to access /dev/dri without X11 EGL)
     mesa-vulkan-drivers \

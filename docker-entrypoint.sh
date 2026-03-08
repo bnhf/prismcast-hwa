@@ -22,8 +22,23 @@ export DRINODE="${DRINODE:-${DRI_NODE:-/dev/dri/renderD128}}"
 export DRI_NODE="${DRINODE}"
 
 # Let libva auto-detect the correct driver unless explicitly overridden.
+# If auto-detect fails (va_openDriver returns -1), try iHD (Intel Gen8+).
 if [ -n "${LIBVA_DRIVER_NAME}" ]; then
   export LIBVA_DRIVER_NAME
+elif [ -e "${DRINODE}" ]; then
+  # Quick test: does libva auto-detect work?
+  if command -v vainfo &>/dev/null; then
+    if ! vainfo --display drm --device "${DRINODE}" &>/dev/null; then
+      # Auto-detect failed; try Intel iHD driver explicitly.
+      if find /usr/lib -name "iHD_drv_video.so" 2>/dev/null | grep -q .; then
+        export LIBVA_DRIVER_NAME=iHD
+        echo "  VAAPI auto-detect failed, trying iHD driver..."
+      elif find /usr/lib -name "i965_drv_video.so" 2>/dev/null | grep -q .; then
+        export LIBVA_DRIVER_NAME=i965
+        echo "  VAAPI auto-detect failed, trying i965 driver..."
+      fi
+    fi
+  fi
 fi
 
 # ---------------------------------------------------------------------------
@@ -45,15 +60,25 @@ echo "  Data Directory: ${DATA_DIR}"
 # ---------------------------------------------------------------------------
 echo ""
 echo "  GPU render node: ${DRINODE}"
+
+# Check /dev/dri device permissions.
+echo "  /dev/dri contents:"
+ls -la /dev/dri/ 2>&1 | sed 's/^/    /' || echo "    /dev/dri not found!"
+
+# Show which VAAPI driver will be used.
+echo "  LIBVA_DRIVER_NAME: ${LIBVA_DRIVER_NAME:-auto}"
+echo "  VAAPI driver files:"
+find /usr/lib /usr/local/lib -name "*_drv_video.so" 2>/dev/null | sed 's/^/    /' || echo "    (none found)"
+
 if command -v vainfo &>/dev/null; then
   echo "  VA-API support:"
-  vainfo --display drm --device "${DRINODE}" 2>&1 | grep -E '(vainfo|Driver|Profile)' | sed 's/^/    /' || true
+  vainfo --display drm --device "${DRINODE}" 2>&1 | sed 's/^/    /' || true
 else
   echo "  vainfo not found"
 fi
 if command -v vulkaninfo &>/dev/null; then
   echo "  Vulkan support:"
-  vulkaninfo --summary 2>&1 | grep -E '(deviceName|driverName|apiVersion)' | sed 's/^/    /' || true
+  vulkaninfo --summary 2>&1 | sed 's/^/    /' || true
 fi
 echo ""
 
