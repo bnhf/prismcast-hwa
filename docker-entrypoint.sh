@@ -212,6 +212,14 @@ fi
 wait $PRISMCAST_PID
 EXIT_CODE=$?
 
+echo ""
+echo "PrismCast exited with code: ${EXIT_CODE}"
+echo "--- Last 20 lines of PrismCast log ---"
+[ -f "$LOGFILE" ] && tail -20 "$LOGFILE" || echo "(no log file found)"
+echo "--- Chrome crash dumps ---"
+find "${CHROME_DATA}" -name "*.dmp" -o -name "crash*" 2>/dev/null | head -5 || true
+echo "--------------------------------------"
+
 if [ -n "$TAIL_PID" ]; then
   kill $TAIL_PID 2>/dev/null || true
 fi
