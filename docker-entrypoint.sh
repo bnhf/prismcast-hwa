@@ -132,10 +132,54 @@ if [ ! -e /dev/tty1 ]; then
   mknod /dev/tty1 c 4 1 2>/dev/null || true
 fi
 
+# Generate xorg.conf at runtime from SCREEN_WIDTH/SCREEN_HEIGHT.
+XORG_CONF="/tmp/xorg-generated.conf"
+cat > "$XORG_CONF" <<XEOF
+Section "ServerLayout"
+    Identifier  "Layout0"
+    Screen      "Screen0"
+EndSection
+
+Section "Device"
+    Identifier  "Device0"
+    Driver      "dummy"
+    VideoRam    $(( (SCREEN_WIDTH * SCREEN_HEIGHT * 4 / 1024) + 65536 ))
+EndSection
+
+Section "Monitor"
+    Identifier  "Monitor0"
+    HorizSync   28.0-120.0
+    VertRefresh 48.0-75.0
+EndSection
+
+Section "Screen"
+    Identifier  "Screen0"
+    Device      "Device0"
+    Monitor     "Monitor0"
+    DefaultDepth ${SCREEN_DEPTH}
+    SubSection "Display"
+        Depth   ${SCREEN_DEPTH}
+        Virtual ${SCREEN_WIDTH} ${SCREEN_HEIGHT}
+    EndSubSection
+EndSection
+
+Section "Extensions"
+    Option "DRI3" "on"
+EndSection
+
+Section "ServerFlags"
+    Option "DontVTSwitch" "true"
+    Option "AllowMouseOpenFail" "true"
+    Option "PciForceNone" "true"
+    Option "AutoEnableDevices" "false"
+    Option "AutoAddDevices" "false"
+EndSection
+XEOF
+
 XSERVER_PID=""
-echo "Starting Xorg (dummy driver)..."
+echo "Starting Xorg (dummy driver, ${SCREEN_WIDTH}x${SCREEN_HEIGHT})..."
 Xorg ${DISPLAY} \
-  -config /etc/X11/xorg.conf \
+  -config "$XORG_CONF" \
   -noreset \
   +extension GLX \
   +extension RANDR \
@@ -162,11 +206,6 @@ if ! kill -0 $XSERVER_PID 2>/dev/null; then
   echo "Xvfb started (GPU acceleration may be limited)."
 else
   echo "Xorg started successfully."
-  # Set the exact resolution requested by the user.
-  if command -v xrandr &>/dev/null; then
-    xrandr --output default -s "${SCREEN_WIDTH}x${SCREEN_HEIGHT}" 2>/dev/null || \
-      echo "  Note: xrandr could not set ${SCREEN_WIDTH}x${SCREEN_HEIGHT}"
-  fi
 fi
 
 # Vulkan check runs after Xorg so it can connect to the X display.

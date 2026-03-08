@@ -103,9 +103,6 @@ RUN wget -q -O /tmp/google-chrome.deb https://dl.google.com/linux/direct/google-
 # Install PrismCast.
 RUN npm install -g prismcast
 
-# Xorg config for headless GPU access (dummy driver + DRI3).
-COPY xorg.conf /etc/X11/xorg.conf
-
 # Chrome wrapper with VAAPI + Vulkan flags for hardware acceleration.
 COPY chrome-no-sandbox.sh /usr/local/bin/chrome-no-sandbox
 RUN chmod +x /usr/local/bin/chrome-no-sandbox
