@@ -72,7 +72,6 @@ exec ${BIN} \
   --password-store=basic \
   --simulate-outdated-no-au='Tue, 31 Dec 2099 23:59:59 GMT' \
   --test-type \
-  --ozone-platform=wayland \
   --window-size=${SCREEN_WIDTH:-1920},${SCREEN_HEIGHT:-1080} \
   --disable-background-timer-throttling \
   --disable-backgrounding-occluded-windows \
