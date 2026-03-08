@@ -79,6 +79,10 @@ RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 RUN dbus-uuidgen > /etc/machine-id 2>/dev/null || true \
     && mkdir -p /run/dbus
 
+# Permissive PAM config so weston VNC allows passwordless connections.
+RUN printf 'auth    sufficient   pam_permit.so\naccount sufficient   pam_permit.so\n' \
+    > /etc/pam.d/weston-remote-access
+
 # Data directories owned by prismcast user.
 RUN mkdir -p /home/prismcast/.prismcast /home/prismcast/.vnc \
     && chown -R prismcast:prismcast /home/prismcast
