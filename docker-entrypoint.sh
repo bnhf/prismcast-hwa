@@ -47,13 +47,13 @@ echo ""
 echo "  GPU render node: ${DRINODE}"
 if command -v vainfo &>/dev/null; then
   echo "  VA-API support:"
-  vainfo --display drm --device "${DRINODE}" 2>&1 | grep -E '(vainfo|Driver|Profile)' | sed 's/^/    /' || echo "    (vainfo query failed — check /dev/dri permissions)"
+  vainfo --display drm --device "${DRINODE}" 2>&1 | grep -E '(vainfo|Driver|Profile)' | sed 's/^/    /' || true
 else
   echo "  vainfo not found"
 fi
 if command -v vulkaninfo &>/dev/null; then
   echo "  Vulkan support:"
-  vulkaninfo --summary 2>&1 | grep -E '(deviceName|driverName|apiVersion)' | sed 's/^/    /' || echo "    (vulkaninfo query failed)"
+  vulkaninfo --summary 2>&1 | grep -E '(deviceName|driverName|apiVersion)' | sed 's/^/    /' || true
 fi
 echo ""
 
@@ -100,7 +100,19 @@ rm -rf "${CHROME_DATA}/Default/GPUCache" 2>/dev/null || true
 rm -f /tmp/.X${DISPLAY_NUM}-lock /tmp/.X11-unix/X${DISPLAY_NUM}
 
 echo "Starting Xorg (dummy driver)..."
-Xorg ${DISPLAY} -config /etc/X11/xorg.conf -noreset +extension GLX +extension RANDR +extension RENDER &
+# In Docker there is no real VT/console, so we must tell Xorg not to
+# manage VT switching. Using 'vt7' with '-novtswitch -sharevts' avoids
+# the "open /dev/tty0: No such file" fatal error.
+Xorg ${DISPLAY} \
+  -config /etc/X11/xorg.conf \
+  -noreset \
+  +extension GLX \
+  +extension RANDR \
+  +extension RENDER \
+  -nolisten tcp \
+  -novtswitch \
+  -sharevts \
+  vt7 &
 XORG_PID=$!
 sleep 2
 
