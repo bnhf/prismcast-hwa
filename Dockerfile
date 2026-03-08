@@ -3,15 +3,14 @@ FROM node:22-slim
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Install system dependencies: X11, VNC, noVNC, Chrome prereqs, VAAPI, ffmpeg.
+# Install system dependencies: X11, VNC, noVNC, Chrome prereqs, VAAPI, Vulkan.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     wget \
     gnupg \
     ca-certificates \
-    # X11 / Xorg with dummy driver (Xvfb cannot do GPU/DRI)
-    xserver-xorg-core \
-    xserver-xorg-video-dummy \
+    # X11 / virtual display
+    xvfb \
     x11vnc \
     x11-xkb-utils \
     xfonts-100dpi \
@@ -69,20 +68,22 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-freefont-ttf \
     # Utilities
     procps \
-    # VAAPI hardware acceleration
+    # VAAPI hardware acceleration (video decode/encode via /dev/dri)
     vainfo \
     libva2 \
     libva-drm2 \
     libva-x11-2 \
     intel-media-va-driver \
     mesa-va-drivers \
-    # EGL / OpenGL (required for GPU context via DRI)
+    # Vulkan (ANGLE uses Vulkan to access /dev/dri without X11 EGL)
+    mesa-vulkan-drivers \
+    libvulkan1 \
+    vulkan-tools \
+    # EGL / OpenGL
     libegl1-mesa \
     libgl1-mesa-dri \
     libgl1-mesa-glx \
     mesa-utils \
-    # ffmpeg with VAAPI support
-    ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Google Chrome.
@@ -95,14 +96,11 @@ RUN wget -q -O /tmp/google-chrome.deb https://dl.google.com/linux/direct/google-
 # Install PrismCast.
 RUN npm install -g prismcast
 
-# Chrome wrapper with VAAPI flags and no-sandbox for rootless containers.
+# Chrome wrapper with VAAPI + Vulkan flags for hardware acceleration.
 COPY chrome-no-sandbox.sh /usr/local/bin/chrome-no-sandbox
 RUN chmod +x /usr/local/bin/chrome-no-sandbox
 
-# Xorg configuration with dummy driver for virtual display + GPU DRI.
-COPY xorg.conf /etc/X11/xorg.conf
-
-# Entrypoint: starts Xorg, x11vnc, noVNC, then PrismCast.
+# Entrypoint: starts Xvfb, x11vnc, noVNC, then PrismCast.
 COPY docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 

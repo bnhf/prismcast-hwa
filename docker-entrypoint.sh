@@ -49,7 +49,11 @@ if command -v vainfo &>/dev/null; then
   echo "  VA-API support:"
   vainfo --display drm --device "${DRINODE}" 2>&1 | grep -E '(vainfo|Driver|Profile)' | sed 's/^/    /' || echo "    (vainfo query failed — check /dev/dri permissions)"
 else
-  echo "  vainfo not found — install vainfo package for GPU diagnostics"
+  echo "  vainfo not found"
+fi
+if command -v vulkaninfo &>/dev/null; then
+  echo "  Vulkan support:"
+  vulkaninfo --summary 2>&1 | grep -E '(deviceName|driverName|apiVersion)' | sed 's/^/    /' || echo "    (vulkaninfo query failed)"
 fi
 echo ""
 
@@ -68,30 +72,39 @@ cleanup() {
 trap cleanup SIGTERM SIGINT
 
 # ---------------------------------------------------------------------------
-# Start Xorg with dummy driver (Xvfb cannot do GPU/DRI — Chrome GPU process
-# crashes under Xvfb because there is no EGL or usable GLX)
+# Reset Chrome GPU crash state from previous runs.
+# Chrome persists "GPU access is disabled due to frequent crashes" across
+# restarts. We nuke the entire GPU state so Chrome re-probes the GPU fresh.
+# ---------------------------------------------------------------------------
+CHROME_DATA="${PRISMCAST_CHROME_DATA_DIR:-/root/.prismcast/chromedata}"
+CHROME_STATE="${CHROME_DATA}/Local State"
+if [ -f "$CHROME_STATE" ]; then
+  # Remove GPU-related keys that block GPU access after crashes.
+  sed -i '/"gpu_mode_disabled"/d' "$CHROME_STATE" 2>/dev/null || true
+  sed -i '/"hardware_acceleration_mode_previous"/d' "$CHROME_STATE" 2>/dev/null || true
+  sed -i '/"gpu_compositing_disabled"/d' "$CHROME_STATE" 2>/dev/null || true
+fi
+# Also remove the GPU cache which can persist stale blacklist decisions.
+rm -rf "${CHROME_DATA}/GPUCache" 2>/dev/null || true
+rm -rf "${CHROME_DATA}/ShaderCache" 2>/dev/null || true
+
+# ---------------------------------------------------------------------------
+# Start Xvfb (virtual framebuffer for window management)
+# Chrome uses Vulkan via ANGLE for GPU access — goes directly to /dev/dri,
+# does not need EGL or GLX from the X server.
 # ---------------------------------------------------------------------------
 rm -f /tmp/.X${DISPLAY_NUM}-lock /tmp/.X11-unix/X${DISPLAY_NUM}
 
-# Reset Chrome's GPU crash counter so it doesn't refuse to start the GPU
-# process after previous failed attempts.
-CHROME_STATE="${PRISMCAST_CHROME_DATA_DIR:-/root/.prismcast/chromedata}/Local State"
-if [ -f "$CHROME_STATE" ]; then
-  sed -i 's/"gpu_mode_disabled":true/"gpu_mode_disabled":false/g' "$CHROME_STATE" 2>/dev/null || true
-  sed -i 's/"hardware_acceleration_mode_previous":false/"hardware_acceleration_mode_previous":true/g' "$CHROME_STATE" 2>/dev/null || true
-fi
-
-echo "Starting Xorg (dummy driver)..."
-Xorg ${DISPLAY} -config /etc/X11/xorg.conf -noreset +extension GLX +extension RENDER -logfile /tmp/Xorg.${DISPLAY_NUM}.log &
-XORG_PID=$!
+echo "Starting Xvfb..."
+Xvfb ${DISPLAY} -screen 0 ${SCREEN_WIDTH}x${SCREEN_HEIGHT}x${SCREEN_DEPTH} &
+XVFB_PID=$!
 sleep 2
 
-if ! kill -0 $XORG_PID 2>/dev/null; then
-  echo "ERROR: Xorg failed to start. Log:"
-  cat /tmp/Xorg.${DISPLAY_NUM}.log 2>/dev/null || true
+if ! kill -0 $XVFB_PID 2>/dev/null; then
+  echo "ERROR: Xvfb failed to start."
   exit 1
 fi
-echo "Xorg started successfully."
+echo "Xvfb started successfully."
 
 # ---------------------------------------------------------------------------
 # Start x11vnc

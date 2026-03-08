@@ -1,6 +1,6 @@
 #!/bin/bash
-# Chrome wrapper with VAAPI hardware acceleration flags.
-# Runs without sandbox for rootless container operation.
+# Chrome wrapper with VAAPI hardware acceleration via Vulkan/ANGLE.
+# Vulkan accesses /dev/dri directly — no X11 EGL needed.
 
 BIN=/usr/bin/google-chrome-stable
 
@@ -9,14 +9,14 @@ if pgrep chrome > /dev/null; then
   rm -f "$HOME/.config/google-chrome/Singleton"*
 fi
 
-# DRI render node for VAAPI.
-DRI_RENDER_NODE="${DRINODE:-${DRI_NODE:-/dev/dri/renderD128}}"
-
 # Chrome feature flags for hardware-accelerated video.
 ENABLE_FEATURES="VaapiVideoDecoder"
 ENABLE_FEATURES="${ENABLE_FEATURES},VaapiVideoEncoder"
 ENABLE_FEATURES="${ENABLE_FEATURES},VaapiVideoDecodeLinuxGL"
 ENABLE_FEATURES="${ENABLE_FEATURES},VaapiIgnoreDriverChecks"
+ENABLE_FEATURES="${ENABLE_FEATURES},Vulkan"
+ENABLE_FEATURES="${ENABLE_FEATURES},DefaultANGLEVulkan"
+ENABLE_FEATURES="${ENABLE_FEATURES},VulkanFromANGLE"
 ENABLE_FEATURES="${ENABLE_FEATURES},CanvasOopRasterization"
 ENABLE_FEATURES="${ENABLE_FEATURES},UseSkiaRenderer"
 
@@ -29,12 +29,12 @@ exec ${BIN} \
   --disable-gpu-sandbox \
   --password-store=basic \
   --simulate-outdated-no-au='Tue, 31 Dec 2099 23:59:59 GMT' \
-  --start-maximized \
   --test-type \
   --ignore-gpu-blocklist \
   --enable-gpu-rasterization \
   --enable-zero-copy \
-  --use-gl=egl \
+  --use-gl=angle \
+  --use-angle=vulkan \
   --enable-accelerated-video-decode \
   --disable-gpu-vsync \
   --disable-frame-rate-limit \
