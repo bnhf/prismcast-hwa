@@ -26,39 +26,29 @@ export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/runtime-root}"
 mkdir -p "$XDG_RUNTIME_DIR"
 chmod 0700 "$XDG_RUNTIME_DIR"
 
-# Force the correct VAAPI driver. Auto-detection often fails inside
-# containers because the symlink /usr/lib/.../dri/<chipset>_drv_video.so
-# that libva probes doesn't exist. We try each known driver against the
-# actual render node until one works.
-if [ -n "${LIBVA_DRIVER_NAME}" ]; then
-  export LIBVA_DRIVER_NAME
-elif [ -e "${DRINODE}" ]; then
-  _vaapi_ok=false
-  # Try auto-detect first.
-  if command -v vainfo &>/dev/null && vainfo --display drm --device "${DRINODE}" &>/dev/null; then
-    _vaapi_ok=true
-  fi
-  if [ "$_vaapi_ok" = false ]; then
-    # Auto-detect failed; probe each driver in priority order.
-    for _drv in iHD radeonsi i965 r600 nouveau virtio_gpu; do
-      if find /usr/lib -name "${_drv}_drv_video.so" 2>/dev/null | grep -q .; then
-        if command -v vainfo &>/dev/null; then
-          if LIBVA_DRIVER_NAME=${_drv} vainfo --display drm --device "${DRINODE}" &>/dev/null; then
-            export LIBVA_DRIVER_NAME=${_drv}
-            echo "  VAAPI: using ${_drv} driver"
-            break
-          fi
-        else
-          # No vainfo to test — pick first available driver.
+# Auto-detect VAAPI driver. libva auto-detect fails in containers, so we
+# probe each installed driver against the render node until one works.
+# Users can override by setting LIBVA_DRIVER_NAME in their environment.
+if [ -z "${LIBVA_DRIVER_NAME}" ] && [ -e "${DRINODE}" ]; then
+  for _drv in iHD radeonsi i965 r600 nouveau virtio_gpu; do
+    if find /usr/lib -name "${_drv}_drv_video.so" 2>/dev/null | grep -q .; then
+      if command -v vainfo &>/dev/null; then
+        if LIBVA_DRIVER_NAME=${_drv} vainfo --display drm --device "${DRINODE}" &>/dev/null; then
           export LIBVA_DRIVER_NAME=${_drv}
-          echo "  VAAPI: forcing ${_drv} driver (no vainfo to verify)"
+          echo "  VAAPI: detected ${_drv} driver"
           break
         fi
+      else
+        # No vainfo — pick first available driver.
+        export LIBVA_DRIVER_NAME=${_drv}
+        echo "  VAAPI: forcing ${_drv} driver (no vainfo to verify)"
+        break
       fi
-    done
-  fi
-  unset _vaapi_ok _drv
+    fi
+  done
+  unset _drv
 fi
+export LIBVA_DRIVER_NAME
 
 # ---------------------------------------------------------------------------
 # PrismCast directories

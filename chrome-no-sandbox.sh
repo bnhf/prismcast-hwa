@@ -4,11 +4,24 @@
 
 BIN=/usr/bin/google-chrome-stable
 
-# VAAPI environment. Auto-detection fails in containers — force iHD for Intel.
+# VAAPI environment. Set XDG_RUNTIME_DIR first — libva needs it.
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/runtime-root}"
 mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null
-export LIBVA_DRIVER_NAME="${LIBVA_DRIVER_NAME:-iHD}"
 export DRINODE="${DRINODE:-/dev/dri/renderD128}"
+
+# Auto-detect VAAPI driver if not already set. Probe each installed driver
+# against the render node. Priority: Intel iHD > AMD radeonsi > older chips.
+if [ -z "${LIBVA_DRIVER_NAME}" ] && [ -e "${DRINODE}" ]; then
+  for _drv in iHD radeonsi i965 r600 nouveau virtio_gpu; do
+    if find /usr/lib -name "${_drv}_drv_video.so" 2>/dev/null | grep -q .; then
+      if LIBVA_DRIVER_NAME=${_drv} vainfo --display drm --device "${DRINODE}" &>/dev/null; then
+        export LIBVA_DRIVER_NAME=${_drv}
+        break
+      fi
+    fi
+  done
+  unset _drv
+fi
 
 # Clean up stale singleton locks from previous runs.
 if pgrep chrome > /dev/null; then
