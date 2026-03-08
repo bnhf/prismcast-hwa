@@ -1,6 +1,6 @@
 #!/bin/bash
 # docker-entrypoint.sh — PrismCast HWA container.
-# Starts sway (Wayland compositor), wayvnc, noVNC, then PrismCast.
+# Starts weston (Wayland compositor with VNC), noVNC, then PrismCast.
 
 set -e
 
@@ -104,45 +104,46 @@ rm -rf "${CHROME_DATA}/GPUCache" "${CHROME_DATA}/ShaderCache" \
        "${CHROME_DATA}/GrShaderCache" "${CHROME_DATA}/Default/GPUCache" 2>/dev/null || true
 
 # ---------------------------------------------------------------------------
-# Start sway (Wayland compositor)
+# Start weston (Wayland compositor with built-in VNC)
 # ---------------------------------------------------------------------------
-# sway is a wlroots-based Wayland compositor that supports virtual pointer
-# and virtual keyboard protocols (needed for wayvnc input).
-# With WLR_BACKENDS=headless it creates a virtual output (no physical display).
-export WLR_BACKENDS=headless
-export WLR_LIBINPUT_NO_DEVICES=1
-export WLR_HEADLESS_OUTPUTS=1
-# Use libseat's builtin backend — no seatd daemon needed for headless.
-export LIBSEAT_BACKEND=builtin
-# Use the Vulkan renderer for the compositor — the Intel GPU supports Vulkan
-# natively, and unlike GLES2 (needs EGL display) or pixman (shm allocation
-# fails on bookworm), the Vulkan renderer handles headless output properly.
-export WLR_RENDERER=vulkan
+# Weston's VNC backend provides both a Wayland compositor and VNC server.
+# Chrome connects as a native Wayland client; noVNC connects to VNC port.
 
-# Generate a minimal sway config (sway won't start without one).
-SWAY_CONFIG="${HOME}/.config/sway/config"
-mkdir -p "$(dirname "$SWAY_CONFIG")"
-cat > "$SWAY_CONFIG" << SWAYCFG
-# Minimal headless sway config for PrismCast container.
-# Remove window decorations so Chrome gets the full output area.
-default_border none
-default_floating_border none
-# Accept virtual input devices from wayvnc.
-seat seat0 xcursor_theme default 24
-focus_on_window_activation focus
-SWAYCFG
+# Generate weston config.
+WESTON_CONFIG="${HOME}/.config/weston.ini"
+mkdir -p "$(dirname "$WESTON_CONFIG")"
+cat > "$WESTON_CONFIG" << WESTONCFG
+[core]
+backend=vnc
+xwayland=false
 
-echo "Starting sway compositor (${SCREEN_WIDTH}x${SCREEN_HEIGHT})..."
-sway --unsupported-gpu &
-SWAY_PID=$!
+[vnc]
+port=${VNC_PORT}
+refresh-rate=60
+
+[output]
+name=vnc-1
+mode=${SCREEN_WIDTH}x${SCREEN_HEIGHT}
+
+[shell]
+panel-position=none
+locking=false
+
+[keyboard]
+numlock-on=true
+WESTONCFG
+
+echo "Starting weston compositor (${SCREEN_WIDTH}x${SCREEN_HEIGHT}, VNC on port ${VNC_PORT})..."
+weston --config="$WESTON_CONFIG" &
+WESTON_PID=$!
 sleep 2
 
-if ! kill -0 $SWAY_PID 2>/dev/null; then
-  echo "ERROR: sway compositor failed to start."
+if ! kill -0 $WESTON_PID 2>/dev/null; then
+  echo "ERROR: weston compositor failed to start."
   exit 1
 fi
 
-# Find the Wayland socket that sway created.
+# Find the Wayland socket that weston created.
 WAYLAND_SOCKET=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -name "wayland-*" ! -name "*.lock" -printf '%f\n' 2>/dev/null | head -1)
 if [ -z "$WAYLAND_SOCKET" ]; then
   echo "ERROR: No Wayland socket found in $XDG_RUNTIME_DIR"
@@ -151,42 +152,9 @@ if [ -z "$WAYLAND_SOCKET" ]; then
 fi
 export WAYLAND_DISPLAY="$WAYLAND_SOCKET"
 echo "  Wayland display: ${WAYLAND_DISPLAY}"
+echo "  Resolution: ${SCREEN_WIDTH}x${SCREEN_HEIGHT}"
 
-# swaymsg needs SWAYSOCK (sway sets it for children but not the parent shell).
-SWAYSOCK=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -name "sway-ipc.*.sock" 2>/dev/null | head -1)
-export SWAYSOCK
-echo "  SWAYSOCK: ${SWAYSOCK:-not found}"
-
-# Set headless output resolution. Try multiple methods — headless outputs
-# don't have predefined modes so we need to create one.
-echo "  Setting resolution to ${SCREEN_WIDTH}x${SCREEN_HEIGHT}..."
-# Method 1: wlr-randr --custom-mode (creates a new mode for headless outputs)
-wlr-randr --output HEADLESS-1 --custom-mode "${SCREEN_WIDTH}x${SCREEN_HEIGHT}" 2>&1 && echo "  wlr-randr --custom-mode: ok" || {
-  echo "  wlr-randr --custom-mode failed"
-  # Method 2: swaymsg output command
-  if [ -n "$SWAYSOCK" ]; then
-    swaymsg -- output HEADLESS-1 mode --custom "${SCREEN_WIDTH}x${SCREEN_HEIGHT}@60Hz" 2>&1 || true
-  fi
-}
-# Show full wlr-randr output for diagnostics.
-echo "  wlr-randr output:"
-wlr-randr 2>&1 | sed 's/^/    /'
-
-# ---------------------------------------------------------------------------
-# Start wayvnc + noVNC
-# ---------------------------------------------------------------------------
-echo "Starting wayvnc on port ${VNC_PORT}..."
-wayvnc --output=HEADLESS-1 0.0.0.0 ${VNC_PORT} &
-WAYVNC_PID=$!
-sleep 1
-
-if ! kill -0 $WAYVNC_PID 2>/dev/null; then
-  echo "WARNING: wayvnc failed to start, trying without --output flag..."
-  wayvnc 0.0.0.0 ${VNC_PORT} &
-  WAYVNC_PID=$!
-  sleep 1
-fi
-
+# noVNC proxies the VNC port to a web interface.
 /usr/share/novnc/utils/novnc_proxy --vnc localhost:${VNC_PORT} --listen ${NOVNC_PORT} &
 sleep 1
 

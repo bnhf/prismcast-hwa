@@ -12,12 +12,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     wget \
     gnupg \
     ca-certificates \
-    # Wayland compositor + VNC
-    sway \
-    xwayland \
-    seatd \
-    wlr-randr \
-    wayvnc \
+    # Wayland compositor (weston's VNC backend = compositor + VNC in one)
+    weston \
     # noVNC (web-based VNC client for provider authentication)
     novnc \
     # Chrome dependency libraries
@@ -90,7 +86,7 @@ RUN wget -q -O /tmp/google-chrome.deb https://dl.google.com/linux/direct/google-
 # Install PrismCast.
 RUN npm install -g prismcast
 
-# Non-root user — sway/cage refuse to run as root.
+# Non-root user — weston refuses to run as root.
 RUN getent group input >/dev/null || groupadd -r input \
     && groupadd -r prismcast \
     && useradd -r -g prismcast -G video,input -m -s /bin/bash prismcast
@@ -103,7 +99,7 @@ RUN chmod -R a+rX /opt/google/chrome/WidevineCdm 2>/dev/null || true
 COPY chrome-no-sandbox.sh /usr/local/bin/chrome-no-sandbox
 RUN chmod +x /usr/local/bin/chrome-no-sandbox
 
-# Entrypoint: starts sway (Wayland), wayvnc, noVNC, then PrismCast.
+# Entrypoint: starts weston (Wayland), noVNC, then PrismCast.
 COPY docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
