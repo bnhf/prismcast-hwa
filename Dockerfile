@@ -94,6 +94,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libgl1-mesa-dri \
     libgl1-mesa-glx \
     mesa-utils \
+    # FFmpeg with VAAPI support for hardware H264 encoding
+    ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Google Chrome.
@@ -106,7 +108,19 @@ RUN wget -q -O /tmp/google-chrome.deb https://dl.google.com/linux/direct/google-
 # Install PrismCast.
 RUN npm install -g prismcast
 
-# Chrome wrapper with VAAPI + GL flags for hardware acceleration.
+# Patch PrismCast's MediaRecorder to use VP8 instead of H.264.
+# VP8 is a much lighter software encode for Chrome. The real H.264
+# encoding is offloaded to FFmpeg with VAAPI hardware acceleration.
+RUN find /usr/local/lib/node_modules/prismcast -name "setup.js" -exec \
+    sed -i 's|video/webm;codecs=h264,opus|video/webm;codecs=vp8,opus|g' {} \;
+
+# FFmpeg VAAPI wrapper — intercepts PrismCast's FFmpeg calls and replaces
+# the video passthrough (-c:v copy) with hardware H.264 encoding via VAAPI.
+# Placed at ~/channels-dvr/latest/ffmpeg which PrismCast checks first.
+COPY ffmpeg-vaapi-wrapper.sh /root/channels-dvr/latest/ffmpeg
+RUN chmod +x /root/channels-dvr/latest/ffmpeg
+
+# Chrome wrapper with VAAPI flags for GPU-accelerated rendering.
 COPY chrome-no-sandbox.sh /usr/local/bin/chrome-no-sandbox
 RUN chmod +x /usr/local/bin/chrome-no-sandbox
 

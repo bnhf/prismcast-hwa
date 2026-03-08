@@ -88,6 +88,19 @@ if command -v vainfo &>/dev/null; then
 else
   echo "  vainfo not found"
 fi
+
+# Verify FFmpeg VAAPI encoding support.
+if command -v ffmpeg &>/dev/null; then
+  if ffmpeg -hide_banner -encoders 2>/dev/null | grep -q h264_vaapi; then
+    echo "  FFmpeg VAAPI H.264 encoder: available"
+  else
+    echo "  FFmpeg VAAPI H.264 encoder: NOT available (software encode fallback)"
+  fi
+  FFMPEG_WRAPPER="/root/channels-dvr/latest/ffmpeg"
+  if [ -x "$FFMPEG_WRAPPER" ]; then
+    echo "  FFmpeg VAAPI wrapper: installed (PrismCast will use hardware encoding)"
+  fi
+fi
 echo ""
 
 # ---------------------------------------------------------------------------
