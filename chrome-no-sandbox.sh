@@ -31,10 +31,10 @@ exec ${BIN} \
   --enable-gpu-rasterization \
   --enable-zero-copy \
   --use-gl=egl \
-  --in-process-gpu \
   --enable-accelerated-video-decode \
   --disable-gpu-vsync \
   --disable-frame-rate-limit \
+  --disable-gpu-process-crash-limit \
   --enable-features="${ENABLE_FEATURES}" \
   --disable-features="${DISABLE_FEATURES}" \
   "$@"
