@@ -23,6 +23,8 @@ ENABLE_FEATURES="${ENABLE_FEATURES},UseSkiaRenderer"
 DISABLE_FEATURES="UseChromeOSDirectVideoDecoder"
 
 exec ${BIN} \
+  --enable-logging=stderr \
+  --v=1 \
   --no-first-run \
   --no-sandbox \
   --disable-setuid-sandbox \

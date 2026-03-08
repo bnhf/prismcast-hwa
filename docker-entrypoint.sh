@@ -53,12 +53,15 @@ DATA_DIR="${PRISMCAST_DATA_DIR:-/root/.prismcast}"
 LOGFILE="${PRISMCAST_LOG_FILE:-${DATA_DIR}/prismcast.log}"
 
 echo "Starting PrismCast HWA with noVNC support..."
+echo "  Node: $(node --version) | npm: $(npm --version)"
 echo "  Display: ${DISPLAY}"
 echo "  Screen: ${SCREEN_WIDTH}x${SCREEN_HEIGHT}x${SCREEN_DEPTH}"
 echo "  VNC Port: ${VNC_PORT}"
 echo "  noVNC Port: ${NOVNC_PORT}"
 echo "  PrismCast Port: ${PORT:-5589}"
 echo "  Data Directory: ${DATA_DIR}"
+echo "  Chrome: $(google-chrome-stable --version 2>/dev/null || echo 'not found')"
+echo "  CHROME_BIN: ${CHROME_BIN:-not set}"
 
 # ---------------------------------------------------------------------------
 # GPU diagnostics
@@ -219,6 +222,15 @@ if ! kill -0 $XSERVER_PID 2>/dev/null; then
   echo "Xvfb started (GPU acceleration may be limited)."
 else
   echo "Xorg started successfully."
+fi
+
+# Display verification.
+if command -v xdpyinfo &>/dev/null; then
+  echo "  Display dimensions: $(xdpyinfo 2>/dev/null | grep 'dimensions:' | awk '{print $2}' || echo 'unknown')"
+fi
+if command -v xrandr &>/dev/null; then
+  echo "  xrandr output:"
+  xrandr 2>&1 | sed 's/^/    /' || true
 fi
 
 # Vulkan check runs after Xorg so it can connect to the X display.
