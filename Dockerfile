@@ -13,7 +13,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     gnupg \
     ca-certificates \
     # Wayland compositor + VNC
-    cage \
+    sway \
     xwayland \
     wlr-randr \
     wayvnc \
@@ -88,14 +88,14 @@ RUN wget -q -O /tmp/google-chrome.deb https://dl.google.com/linux/direct/google-
 # Install PrismCast.
 RUN npm install -g prismcast
 
-# Non-root user — cage refuses to run as root.
+# Non-root user — sway/cage refuse to run as root.
 RUN groupadd -r prismcast && useradd -r -g prismcast -G video -m -s /bin/bash prismcast
 
 # Chrome wrapper with VAAPI flags for GPU-accelerated rendering.
 COPY chrome-no-sandbox.sh /usr/local/bin/chrome-no-sandbox
 RUN chmod +x /usr/local/bin/chrome-no-sandbox
 
-# Entrypoint: starts cage (Wayland), wayvnc, noVNC, then PrismCast.
+# Entrypoint: starts sway (Wayland), wayvnc, noVNC, then PrismCast.
 COPY docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 

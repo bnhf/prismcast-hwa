@@ -1,6 +1,6 @@
 #!/bin/bash
 # docker-entrypoint.sh — PrismCast HWA container.
-# Starts cage (Wayland compositor), wayvnc, noVNC, then PrismCast.
+# Starts sway (Wayland compositor), wayvnc, noVNC, then PrismCast.
 
 set -e
 
@@ -106,28 +106,34 @@ rm -rf "${CHROME_DATA}/GPUCache" "${CHROME_DATA}/ShaderCache" \
        "${CHROME_DATA}/GrShaderCache" "${CHROME_DATA}/Default/GPUCache" 2>/dev/null || true
 
 # ---------------------------------------------------------------------------
-# Start cage (Wayland kiosk compositor)
+# Start sway (Wayland compositor)
 # ---------------------------------------------------------------------------
-# cage runs a single app fullscreen on a wlroots-based Wayland compositor.
+# sway is a wlroots-based Wayland compositor that supports virtual pointer
+# and virtual keyboard protocols (needed for wayvnc input).
 # With WLR_BACKENDS=headless it creates a virtual output (no physical display).
-# With a GPU, wlroots composites via EGL/DRM — frames stay in GPU memory.
 export WLR_BACKENDS=headless
 export WLR_LIBINPUT_NO_DEVICES=1
 export WLR_HEADLESS_OUTPUTS=1
 
-echo "Starting cage compositor (${SCREEN_WIDTH}x${SCREEN_HEIGHT})..."
-# cage needs to run something — we run a sleep process as a placeholder.
-# PrismCast launches Chrome via Puppeteer, which connects to the Wayland display.
-cage -- sleep infinity &
-CAGE_PID=$!
+# Generate a minimal sway config (sway won't start without one).
+SWAY_CONFIG="${HOME}/.config/sway/config"
+mkdir -p "$(dirname "$SWAY_CONFIG")"
+cat > "$SWAY_CONFIG" << 'SWAYCFG'
+# Minimal headless sway config for PrismCast container.
+# No input devices, no status bar, no keybindings needed.
+SWAYCFG
+
+echo "Starting sway compositor (${SCREEN_WIDTH}x${SCREEN_HEIGHT})..."
+sway --unsupported-gpu &
+SWAY_PID=$!
 sleep 2
 
-if ! kill -0 $CAGE_PID 2>/dev/null; then
-  echo "ERROR: cage compositor failed to start."
+if ! kill -0 $SWAY_PID 2>/dev/null; then
+  echo "ERROR: sway compositor failed to start."
   exit 1
 fi
 
-# Find the Wayland socket that cage created.
+# Find the Wayland socket that sway created.
 WAYLAND_SOCKET=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -name "wayland-*" ! -name "*.lock" -printf '%f\n' 2>/dev/null | head -1)
 if [ -z "$WAYLAND_SOCKET" ]; then
   echo "ERROR: No Wayland socket found in $XDG_RUNTIME_DIR"
@@ -148,14 +154,13 @@ fi
 # Start wayvnc + noVNC
 # ---------------------------------------------------------------------------
 echo "Starting wayvnc on port ${VNC_PORT}..."
-# cage doesn't support virtual-pointer protocol, so --disable-input is needed.
-wayvnc --disable-input --output=HEADLESS-1 0.0.0.0 ${VNC_PORT} &
+wayvnc --output=HEADLESS-1 0.0.0.0 ${VNC_PORT} &
 WAYVNC_PID=$!
 sleep 1
 
 if ! kill -0 $WAYVNC_PID 2>/dev/null; then
   echo "WARNING: wayvnc failed to start, trying without --output flag..."
-  wayvnc --disable-input 0.0.0.0 ${VNC_PORT} &
+  wayvnc 0.0.0.0 ${VNC_PORT} &
   WAYVNC_PID=$!
   sleep 1
 fi
