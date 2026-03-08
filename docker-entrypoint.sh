@@ -68,20 +68,30 @@ cleanup() {
 trap cleanup SIGTERM SIGINT
 
 # ---------------------------------------------------------------------------
-# Start Xvfb (virtual framebuffer)
+# Start Xorg with dummy driver (Xvfb cannot do GPU/DRI — Chrome GPU process
+# crashes under Xvfb because there is no EGL or usable GLX)
 # ---------------------------------------------------------------------------
 rm -f /tmp/.X${DISPLAY_NUM}-lock /tmp/.X11-unix/X${DISPLAY_NUM}
 
-echo "Starting Xvfb..."
-Xvfb ${DISPLAY} -screen 0 ${SCREEN_WIDTH}x${SCREEN_HEIGHT}x${SCREEN_DEPTH} +iglx &
-XVFB_PID=$!
+# Reset Chrome's GPU crash counter so it doesn't refuse to start the GPU
+# process after previous failed attempts.
+CHROME_STATE="${PRISMCAST_CHROME_DATA_DIR:-/root/.prismcast/chromedata}/Local State"
+if [ -f "$CHROME_STATE" ]; then
+  sed -i 's/"gpu_mode_disabled":true/"gpu_mode_disabled":false/g' "$CHROME_STATE" 2>/dev/null || true
+  sed -i 's/"hardware_acceleration_mode_previous":false/"hardware_acceleration_mode_previous":true/g' "$CHROME_STATE" 2>/dev/null || true
+fi
+
+echo "Starting Xorg (dummy driver)..."
+Xorg ${DISPLAY} -config /etc/X11/xorg.conf -noreset +extension GLX +extension RENDER -logfile /tmp/Xorg.${DISPLAY_NUM}.log &
+XORG_PID=$!
 sleep 2
 
-if ! kill -0 $XVFB_PID 2>/dev/null; then
-  echo "ERROR: Xvfb failed to start."
+if ! kill -0 $XORG_PID 2>/dev/null; then
+  echo "ERROR: Xorg failed to start. Log:"
+  cat /tmp/Xorg.${DISPLAY_NUM}.log 2>/dev/null || true
   exit 1
 fi
-echo "Xvfb started successfully."
+echo "Xorg started successfully."
 
 # ---------------------------------------------------------------------------
 # Start x11vnc

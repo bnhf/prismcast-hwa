@@ -9,8 +9,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     wget \
     gnupg \
     ca-certificates \
-    # X11 / virtual display
-    xvfb \
+    # X11 / Xorg with dummy driver (Xvfb cannot do GPU/DRI)
+    xserver-xorg-core \
+    xserver-xorg-video-dummy \
     x11vnc \
     x11-xkb-utils \
     xfonts-100dpi \
@@ -75,10 +76,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libva-x11-2 \
     intel-media-va-driver \
     mesa-va-drivers \
-    # EGL / OpenGL (required for --use-gl=egl under Xvfb)
+    # EGL / OpenGL (required for GPU context via DRI)
     libegl1-mesa \
     libgl1-mesa-dri \
     libgl1-mesa-glx \
+    mesa-utils \
     # ffmpeg with VAAPI support
     ffmpeg \
     && rm -rf /var/lib/apt/lists/*
@@ -97,7 +99,10 @@ RUN npm install -g prismcast
 COPY chrome-no-sandbox.sh /usr/local/bin/chrome-no-sandbox
 RUN chmod +x /usr/local/bin/chrome-no-sandbox
 
-# Entrypoint: starts Xvfb, x11vnc, noVNC, then PrismCast.
+# Xorg configuration with dummy driver for virtual display + GPU DRI.
+COPY xorg.conf /etc/X11/xorg.conf
+
+# Entrypoint: starts Xorg, x11vnc, noVNC, then PrismCast.
 COPY docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
