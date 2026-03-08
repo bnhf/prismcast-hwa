@@ -82,6 +82,10 @@ if [[ "$*" == *"-c:v"*"copy"* ]]; then
         # Skip the next arg ("copy").
         ((i++))
 
+        # Force constant framerate output. Chrome's VP8 capture drifts
+        # slightly (~58fps instead of 60), causing HLS playback stutters.
+        NEW_ARGS+=("-r" "$FRAME_RATE" "-fps_mode" "cfr")
+
         case "$ENCODER" in
           vaapi)
             NEW_ARGS+=("-filter_hw_device" "vaapi0")
