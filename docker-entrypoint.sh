@@ -135,10 +135,10 @@ rm -rf "${CHROME_DATA}/GrShaderCache" 2>/dev/null || true
 rm -rf "${CHROME_DATA}/Default/GPUCache" 2>/dev/null || true
 
 # ---------------------------------------------------------------------------
-# Start Xorg with dummy driver (provides DRI3 for GPU/VAAPI access).
-# Unlike Xvfb (pure software), Xorg+dummy loads DRI3/GLX modules so
-# Chrome can reach /dev/dri render nodes for hardware acceleration.
-# Falls back to Xvfb if Xorg cannot start.
+# Start Xorg display server.
+# When /dev/dri is available, use the modesetting driver for real DRI3
+# support — required for Vulkan presentation and VAAPI. Falls back to
+# the dummy driver (no DRI3) when no GPU is present, then to Xvfb.
 # ---------------------------------------------------------------------------
 rm -f /tmp/.X${DISPLAY_NUM}-lock /tmp/.X11-unix/X${DISPLAY_NUM}
 
@@ -148,9 +148,57 @@ if [ ! -e /dev/tty1 ]; then
   mknod /dev/tty1 c 4 1 2>/dev/null || true
 fi
 
-# Generate xorg.conf at runtime from SCREEN_WIDTH/SCREEN_HEIGHT.
 XORG_CONF="/tmp/xorg-generated.conf"
-cat > "$XORG_CONF" <<XEOF
+
+if [ -e /dev/dri/card0 ]; then
+  # GPU available — use modesetting driver for DRI3 support.
+  XORG_DRIVER="modesetting"
+  cat > "$XORG_CONF" <<XEOF
+Section "ServerLayout"
+    Identifier  "Layout0"
+    Screen      "Screen0"
+EndSection
+
+Section "Device"
+    Identifier  "Device0"
+    Driver      "modesetting"
+    Option      "kmsdev" "/dev/dri/card0"
+    Option      "PageFlip" "off"
+EndSection
+
+Section "Monitor"
+    Identifier  "Monitor0"
+    HorizSync   28.0-120.0
+    VertRefresh 48.0-75.0
+    Option      "Enable" "true"
+EndSection
+
+Section "Screen"
+    Identifier  "Screen0"
+    Device      "Device0"
+    Monitor     "Monitor0"
+    DefaultDepth ${SCREEN_DEPTH}
+    SubSection "Display"
+        Depth   ${SCREEN_DEPTH}
+        Virtual ${SCREEN_WIDTH} ${SCREEN_HEIGHT}
+    EndSubSection
+EndSection
+
+Section "Extensions"
+    Option "DRI3" "on"
+EndSection
+
+Section "ServerFlags"
+    Option "DontVTSwitch" "true"
+    Option "AllowMouseOpenFail" "true"
+    Option "AutoEnableDevices" "false"
+    Option "AutoAddDevices" "false"
+EndSection
+XEOF
+else
+  # No GPU — use dummy driver (software only, no DRI3).
+  XORG_DRIVER="dummy"
+  cat > "$XORG_CONF" <<XEOF
 Section "ServerLayout"
     Identifier  "Layout0"
     Screen      "Screen0"
@@ -179,10 +227,6 @@ Section "Screen"
     EndSubSection
 EndSection
 
-Section "Extensions"
-    Option "DRI3" "on"
-EndSection
-
 Section "ServerFlags"
     Option "DontVTSwitch" "true"
     Option "AllowMouseOpenFail" "true"
@@ -191,9 +235,10 @@ Section "ServerFlags"
     Option "AutoAddDevices" "false"
 EndSection
 XEOF
+fi
 
 XSERVER_PID=""
-echo "Starting Xorg (dummy driver, ${SCREEN_WIDTH}x${SCREEN_HEIGHT})..."
+echo "Starting Xorg (${XORG_DRIVER} driver, ${SCREEN_WIDTH}x${SCREEN_HEIGHT})..."
 Xorg ${DISPLAY} \
   -config "$XORG_CONF" \
   -noreset \
@@ -210,7 +255,7 @@ XSERVER_PID=$!
 sleep 2
 
 if ! kill -0 $XSERVER_PID 2>/dev/null; then
-  echo "WARNING: Xorg failed to start (see /tmp/Xorg.log). Falling back to Xvfb..."
+  echo "WARNING: Xorg (${XORG_DRIVER}) failed to start. Trying Xvfb..."
   [ -f /tmp/Xorg.log ] && tail -5 /tmp/Xorg.log | sed 's/^/  /'
   Xvfb ${DISPLAY} -screen 0 ${SCREEN_WIDTH}x${SCREEN_HEIGHT}x${SCREEN_DEPTH} &
   XSERVER_PID=$!
@@ -221,22 +266,7 @@ if ! kill -0 $XSERVER_PID 2>/dev/null; then
   fi
   echo "Xvfb started (GPU acceleration may be limited)."
 else
-  echo "Xorg started successfully."
-fi
-
-# Display verification.
-if command -v xdpyinfo &>/dev/null; then
-  echo "  Display dimensions: $(xdpyinfo 2>/dev/null | grep 'dimensions:' | awk '{print $2}' || echo 'unknown')"
-fi
-if command -v xrandr &>/dev/null; then
-  echo "  xrandr output:"
-  xrandr 2>&1 | sed 's/^/    /' || true
-fi
-
-# Vulkan check runs after Xorg so it can connect to the X display.
-if command -v vulkaninfo &>/dev/null; then
-  echo "  Vulkan support:"
-  vulkaninfo --summary 2>&1 | sed 's/^/    /' || true
+  echo "Xorg (${XORG_DRIVER}) started successfully."
 fi
 
 # ---------------------------------------------------------------------------
@@ -319,8 +349,6 @@ echo "--- Last 20 lines of PrismCast log ---"
 [ -f "$LOGFILE" ] && tail -20 "$LOGFILE" || echo "(no log file found)"
 echo "--- Chrome crash dumps ---"
 find "${CHROME_DATA}" -name "*.dmp" -o -name "crash*" 2>/dev/null | head -5 || true
-echo "--- Chrome debug log (last 100 lines) ---"
-[ -f /tmp/chrome-debug.log ] && tail -100 /tmp/chrome-debug.log || echo "(no chrome debug log)"
 echo "--------------------------------------"
 
 if [ -n "$TAIL_PID" ]; then
