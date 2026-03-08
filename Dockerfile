@@ -3,9 +3,8 @@ FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Enable universe repository (needed for weston, novnc, mesa-va-drivers, etc.).
-# Ubuntu 24.04 Docker image uses DEB822 format; append universe to Components.
-RUN sed -i 's/^Components: main restricted/Components: main restricted universe/' /etc/apt/sources.list.d/ubuntu.sources
+# Enable universe + restricted repos (Docker image only ships with "main").
+RUN sed -i '/^Components:/s/$/ restricted universe/' /etc/apt/sources.list.d/ubuntu.sources
 
 # Install Node.js 22.
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
