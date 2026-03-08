@@ -12,6 +12,7 @@ fi
 # Chrome feature flags for hardware-accelerated video.
 ENABLE_FEATURES="VaapiVideoDecoder"
 ENABLE_FEATURES="${ENABLE_FEATURES},VaapiVideoEncoder"
+ENABLE_FEATURES="${ENABLE_FEATURES},AcceleratedVideoEncoder"
 ENABLE_FEATURES="${ENABLE_FEATURES},VaapiVideoDecodeLinuxGL"
 ENABLE_FEATURES="${ENABLE_FEATURES},VaapiIgnoreDriverChecks"
 ENABLE_FEATURES="${ENABLE_FEATURES},Vulkan"
@@ -36,6 +37,7 @@ exec ${BIN} \
   --use-gl=angle \
   --use-angle=vulkan \
   --enable-accelerated-video-decode \
+  --enable-accelerated-video-encode \
   --disable-gpu-vsync \
   --disable-frame-rate-limit \
   --disable-gpu-process-crash-limit \
