@@ -14,6 +14,7 @@ ENABLE_FEATURES="VaapiVideoDecoder"
 ENABLE_FEATURES="${ENABLE_FEATURES},VaapiVideoEncoder"
 ENABLE_FEATURES="${ENABLE_FEATURES},AcceleratedVideoEncoder"
 ENABLE_FEATURES="${ENABLE_FEATURES},VaapiVideoDecodeLinuxGL"
+ENABLE_FEATURES="${ENABLE_FEATURES},AcceleratedVideoDecodeLinuxGL"
 ENABLE_FEATURES="${ENABLE_FEATURES},VaapiIgnoreDriverChecks"
 ENABLE_FEATURES="${ENABLE_FEATURES},Vulkan"
 ENABLE_FEATURES="${ENABLE_FEATURES},DefaultANGLEVulkan"
@@ -32,6 +33,7 @@ exec ${BIN} \
   --simulate-outdated-no-au='Tue, 31 Dec 2099 23:59:59 GMT' \
   --test-type \
   --ignore-gpu-blocklist \
+  --disable-gpu-driver-bug-workarounds \
   --enable-gpu-rasterization \
   --enable-zero-copy \
   --use-gl=angle \
