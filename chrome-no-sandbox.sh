@@ -40,24 +40,16 @@ if [ -e "$DRINODE" ] && [ -n "${LIBVA_DRIVER_NAME:-}" ]; then
   ENABLE_FEATURES="${ENABLE_FEATURES},AcceleratedVideoEncoder"
   ENABLE_FEATURES="${ENABLE_FEATURES},VaapiVideoDecodeLinuxGL"
   ENABLE_FEATURES="${ENABLE_FEATURES},AcceleratedVideoDecodeLinuxGL"
-  ENABLE_FEATURES="${ENABLE_FEATURES},AcceleratedVideoDecodeLinuxZeroCopyGL"
   ENABLE_FEATURES="${ENABLE_FEATURES},VaapiIgnoreDriverChecks"
-  ENABLE_FEATURES="${ENABLE_FEATURES},UseMultiPlaneFormatForHardwareVideo"
-  ENABLE_FEATURES="${ENABLE_FEATURES},Vulkan"
-  ENABLE_FEATURES="${ENABLE_FEATURES},DefaultANGLEVulkan"
-  ENABLE_FEATURES="${ENABLE_FEATURES},VulkanFromANGLE"
   ENABLE_FEATURES="${ENABLE_FEATURES},CanvasOopRasterization"
 
   DISABLE_FEATURES="${DISABLE_FEATURES},UseChromeOSDirectVideoDecoder"
-  DISABLE_FEATURES="${DISABLE_FEATURES},UseOutOfProcessVideoDecoding"
 
   GPU_ARGS+=(
     --ignore-gpu-blocklist
     --disable-gpu-driver-bug-workarounds
     --enable-gpu-rasterization
-    --enable-zero-copy
-    --use-gl=angle
-    --use-angle=vulkan
+    --use-gl=egl
     --enable-accelerated-video-decode
     --enable-accelerated-video-encode
   )
