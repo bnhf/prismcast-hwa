@@ -4,7 +4,7 @@ BIN=/usr/bin/chromium-browser
 if pgrep chromium > /dev/null;then
   rm -f $HOME/.config/chromium/Singleton*
 fi
-${BIN} \
+exec ${BIN} \
   --no-first-run \
   --no-sandbox \
   --password-store=basic \
@@ -13,4 +13,4 @@ ${BIN} \
   --test-type \
   --user-data-dir \
   --ozone-platform=wayland \
-   "$@" > /dev/null 2>&1
+   "$@"
