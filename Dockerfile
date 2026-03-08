@@ -3,8 +3,20 @@ FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Enable universe + restricted repos (Docker image only ships with "main").
-RUN sed -i '/^Components:/s/$/ restricted universe/' /etc/apt/sources.list.d/ubuntu.sources
+# Replace minimal Docker sources with full Ubuntu repos (main + universe + restricted).
+RUN cat > /etc/apt/sources.list.d/ubuntu.sources <<'EOF'
+Types: deb
+URIs: http://archive.ubuntu.com/ubuntu/
+Suites: noble noble-updates noble-backports
+Components: main restricted universe
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+
+Types: deb
+URIs: http://security.ubuntu.com/ubuntu/
+Suites: noble-security
+Components: main restricted universe
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+EOF
 
 # Install Node.js 22.
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
